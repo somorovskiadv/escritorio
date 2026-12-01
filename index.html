@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#b39da9">
+<title>Escritório · Somorovski Advocacia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap">
+<style>
+/* ===== Identidade visual (mesma da Área do Cliente) ===== */
+:root {
+  --malva: #b39da9;
+  --malva-escuro: #6e5664;
+  --malva-claro: #f3eef1;
+  --fundo: #faf8f9;
+  --cartao: #ffffff;
+  --texto: #2e2a2d;
+  --suave: #6f6870;
+  --borda: #e5dde2;
+  --ok: #2f7a4f;
+  --ok-fundo: #e8f4ec;
+  --erro: #a33a3a;
+  --erro-fundo: #fbecec;
+  --atencao: #8a5a00;
+  --atencao-fundo: #fdf3dc;
+  --info: #2e5f8a;
+  --info-fundo: #e7f0f8;
+  --serifa: "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --raio: 10px;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--fundo); color: var(--texto);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh; display: flex; flex-direction: column;
+}
+a { color: var(--malva-escuro); }
+h1, h2, h3 { font-family: var(--serifa); font-weight: 600; line-height: 1.2; font-variant-numeric: lining-nums; }
+h1 { font-size: 2rem; margin: .2em 0 .3em; }
+h2 { font-size: 1.4rem; margin: 0 0 .6em; }
+.sub { color: var(--suave); margin-top: 0; }
+.dica { color: var(--suave); font-size: .9rem; margin: .3em 0 .8em; }
+.vazio { color: var(--suave); font-style: italic; margin: 8px 0; }
+
+/* Topo */
+.topo { background: var(--malva); color: #fff; }
+.topo-in { max-width: 1100px; margin: 0 auto; padding: 10px 16px; display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 12px; }
+.marca { color: #fff; text-decoration: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+.marca-nome { font-family: var(--serifa); font-size: 1.8rem; font-weight: 600; letter-spacing: .03em; }
+.marca-sub { font-size: .66rem; letter-spacing: .38em; text-transform: uppercase; opacity: .92; margin-top: 4px; }
+.quem-box { display: flex; align-items: center; gap: 10px; }
+.quem { font-size: .8rem; letter-spacing: .15em; text-transform: uppercase; opacity: .9; }
+.quem-box select { width: auto; margin: 0; padding: 5px 8px; font-size: .88rem; background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.45); border-radius: 8px; }
+.quem-box select option { color: var(--texto); }
+.menu { background: var(--malva-escuro); }
+.menu-in { max-width: 1100px; margin: 0 auto; padding: 0 8px; display: flex; overflow-x: auto; scrollbar-width: none; }
+.menu a { color: #fff; text-decoration: none; padding: 12px 12px; white-space: nowrap; font-size: .95rem; border-bottom: 3px solid transparent; }
+.menu a.ativo { border-bottom-color: #fff; font-weight: 600; }
+.menu a:hover { background: rgba(255,255,255,.1); }
+.menu a.breve { opacity: .6; }
+.menu a.breve small { font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; margin-left: 4px; }
+.faixa-demo { background: var(--atencao-fundo); color: var(--atencao); font-size: .85rem; text-align: center; padding: 6px 16px; }
+
+.conteudo { max-width: 1100px; width: 100%; margin: 0 auto; padding: 20px 16px 40px; flex: 1; }
+.rodape { text-align: center; color: var(--suave); font-size: .85rem; padding: 20px 16px; border-top: 1px solid var(--borda); }
+.rodape p { margin: 4px 0; }
+.texto-longo { white-space: pre-line; word-break: break-word; }
+
+/* Cartões */
+.cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio); padding: 20px; margin-bottom: 20px; }
+.cartao > h2:first-child { margin-top: 0; }
+.cabecalho { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.cabecalho h1 { margin-bottom: .1em; }
+.cab-cartao { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.cab-cartao h2 { margin: 0; }
+.migalha { margin: 0; font-size: .9rem; color: var(--suave); }
+.migalha a { color: var(--suave); }
+
+/* Formulários */
+form { margin: 0; }
+fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+legend { font-family: var(--serifa); font-size: 1.25rem; font-weight: 600; margin-bottom: 8px; padding: 0; }
+label { display: block; font-size: .9rem; font-weight: 500; margin-bottom: 12px; }
+label small { font-weight: 400; color: var(--suave); }
+input, select, textarea {
+  display: block; width: 100%; margin-top: 4px; padding: 10px 12px; font: inherit; color: inherit;
+  border: 1px solid #cfc4ca; border-radius: 8px; background: #fff;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--malva); outline-offset: 1px; border-color: var(--malva-escuro); }
+textarea { resize: vertical; }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 16px; }
+.grade .largo { grid-column: 1 / -1; }
+.busca { display: flex; gap: 8px; margin: 4px 0 16px; max-width: 520px; }
+.busca input { margin: 0; }
+
+/* Botões */
+.btn {
+  display: inline-block; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--malva-escuro);
+  background: var(--malva-escuro); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; text-align: center;
+}
+.btn:hover { filter: brightness(1.1); }
+.btn-pq { padding: 6px 12px; font-size: .9rem; }
+.btn-sec { background: #fff; color: var(--malva-escuro); }
+.btn-sec:hover { background: var(--malva-claro); filter: none; }
+.btn-whats { background: #1f7a4a; border-color: #1f7a4a; }
+.btn-perigo { background: var(--erro); border-color: var(--erro); }
+.btn-link { background: none; border: 0; padding: 4px 0; font: inherit; font-size: .9rem; color: var(--malva-escuro); cursor: pointer; text-decoration: underline; }
+.perigo { color: var(--erro); }
+.acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.zona-perigo { border-color: #e8c4c4; }
+
+/* Selos */
+.selo { display: inline-block; font-size: .78rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; vertical-align: middle; }
+.selo-ativo { background: var(--ok-fundo); color: var(--ok); }
+.selo-aguardando { background: var(--atencao-fundo); color: var(--atencao); }
+.selo-suspenso { background: var(--info-fundo); color: var(--info); }
+.selo-encerrado, .selo-arquivado { background: #eee; color: #666; }
+.selo-tipo { background: var(--malva-claro); color: var(--malva-escuro); }
+
+/* Ficha */
+.ficha { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 0 0 20px; }
+.ficha div { background: var(--cartao); border: 1px solid var(--borda); border-radius: 8px; padding: 10px 14px; }
+.ficha dt { font-size: .8rem; color: var(--suave); text-transform: uppercase; letter-spacing: .05em; }
+.ficha dd { margin: 2px 0 0; font-weight: 600; word-break: break-word; }
+
+/* Painel */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 8px 0 20px; }
+.tile { display: block; background: var(--cartao); border: 1px solid var(--borda); border-radius: var(--raio); padding: 14px 16px; text-decoration: none; color: inherit; }
+.tile:hover { border-color: var(--malva); }
+.tile .num { font-family: var(--serifa); font-size: 2.4rem; font-weight: 700; line-height: 1; display: block; color: var(--malva-escuro); font-variant-numeric: lining-nums tabular-nums; }
+.tile .rot { font-size: .88rem; color: var(--suave); }
+.tile.erro { background: var(--erro-fundo); border-color: #e8c4c4; }
+.tile.erro .num { color: var(--erro); }
+.tile.atencao { background: var(--atencao-fundo); border-color: #f0dca8; }
+.tile.atencao .num { color: var(--atencao); }
+.duas { display: grid; grid-template-columns: 3fr 2fr; gap: 20px; align-items: start; }
+.duas > .cartao { margin-bottom: 0; }
+.grupo-titulo { font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); margin: 16px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--borda); }
+.grupo-titulo:first-child { margin-top: 0; }
+
+/* Prazos */
+.prazos-lista { list-style: none; padding: 0; margin: 0; }
+.prazo { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--borda); border-left: 4px solid var(--malva); border-radius: 8px; margin-bottom: 8px; background: #fff; }
+.prazo.atrasado { border-left-color: var(--erro); background: var(--erro-fundo); }
+.prazo.urgente { border-left-color: var(--atencao); background: var(--atencao-fundo); }
+.prazo.semana { border-left-color: var(--info); }
+.prazo.cumprido { opacity: .7; border-left-color: var(--ok); }
+.prazo.cumprido .prazo-titulo { text-decoration: line-through; }
+.check { flex: none; width: 26px; height: 26px; border-radius: 6px; border: 2px solid var(--malva-escuro); background: #fff; color: #fff; cursor: pointer; font-weight: 700; margin-top: 1px; padding: 0; line-height: 1; font-size: .95rem; }
+.check:hover { background: var(--malva-claro); }
+.prazo.cumprido .check { background: var(--ok); border-color: var(--ok); }
+.prazo-corpo { flex: 1; min-width: 0; }
+.prazo-titulo { font-weight: 600; margin-right: 6px; }
+.prazo-info { font-size: .88rem; color: var(--suave); }
+.prazo.atrasado .quando { color: var(--erro); font-weight: 700; }
+.prazo.urgente .quando { color: var(--atencao); font-weight: 700; }
+.prazo-proc { font-size: .88rem; display: inline-block; margin-top: 2px; }
+
+/* Filtros */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; align-items: center; }
+.chip { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--borda); background: #fff; font: inherit; font-size: .9rem; cursor: pointer; color: var(--texto); }
+.chip.ativo { background: var(--malva-escuro); border-color: var(--malva-escuro); color: #fff; }
+.chips select { width: auto; margin: 0; padding: 6px 10px; font-size: .9rem; }
+
+/* Listas */
+.lista-cartao { background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; }
+.linha-item { display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--borda); text-decoration: none; color: inherit; }
+.linha-item:last-child { border-bottom: 0; }
+.linha-item:hover { background: var(--malva-claro); }
+.li-titulo { font-weight: 600; display: block; }
+.li-sub { font-size: .88rem; color: var(--suave); display: block; }
+.li-dir { text-align: right; font-size: .88rem; color: var(--suave); }
+.proc { display: block; padding: 12px 14px; border: 1px solid var(--borda); border-radius: 8px; text-decoration: none; color: inherit; margin-bottom: 10px; }
+.proc:hover { border-color: var(--malva); background: var(--malva-claro); }
+.proc-num { font-weight: 600; }
+
+/* Andamentos */
+.linha-tempo { list-style: none; margin: 16px 0 0; padding: 0 0 0 18px; border-left: 2px solid var(--malva); }
+.linha-tempo li { position: relative; padding: 0 0 18px 12px; }
+.linha-tempo li::before { content: ""; position: absolute; left: -26px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--malva-escuro); }
+.linha-tempo .data { font-weight: 700; color: var(--malva-escuro); font-size: .9rem; }
+.linha-tempo p { margin: 2px 0 4px; white-space: pre-line; }
+.linha-tempo .contexto { font-size: .85rem; color: var(--suave); }
+.form-andamento { display: grid; grid-template-columns: 160px 1fr; gap: 0 10px; }
+.form-andamento .largo { grid-column: 1 / -1; }
+.form-andamento textarea { min-height: 70px; }
+
+/* Janela (modal) */
+dialog { border: 0; border-radius: 14px; padding: 0; width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 32px); box-shadow: 0 20px 60px rgba(0,0,0,.25); color: var(--texto); }
+dialog::backdrop { background: rgba(46,42,45,.45); }
+.modal-topo { padding: 14px 20px; border-bottom: 1px solid var(--borda); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.modal-topo h2 { margin: 0; }
+.modal-corpo { padding: 16px 20px 4px; overflow: auto; max-height: calc(100vh - 190px); }
+.modal-rodape { padding: 12px 20px; border-top: 1px solid var(--borda); display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.modal-rodape .esq { margin-right: auto; }
+.fechar { background: none; border: 0; font-size: 1.7rem; cursor: pointer; color: var(--suave); line-height: 1; padding: 0 4px; }
+
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--texto); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: .92rem; z-index: 50; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.mostrar { opacity: 1; }
+
+@media (max-width: 860px) {
+  .duas { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  h1 { font-size: 1.6rem; }
+  .marca-nome { font-size: 1.45rem; }
+  .quem { display: none; }
+  .menu-in { flex-wrap: wrap; overflow: visible; padding: 0 4px; }
+  .menu a { padding: 10px 9px; font-size: .9rem; }
+  .cartao { padding: 16px; }
+  .form-andamento { grid-template-columns: 1fr; }
+  .li-dir { text-align: left; }
+  .modal-corpo { padding: 14px 16px 4px; }
+}
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="topo-in">
+    <a href="#/" class="marca" aria-label="Somorovski Advocacia — Painel"><span class="marca-nome">Somorovski</span><span class="marca-sub">Advocacia</span></a>
+    <div class="quem-box">
+      <span class="quem">Escritório</span>
+      <select id="usuario" aria-label="Quem está usando"></select>
+    </div>
+  </div>
+  <nav class="menu"><div class="menu-in" id="menu"></div></nav>
+</header>
+<div class="faixa-demo">Versão de demonstração · dados fictícios, salvos só neste navegador. A ligação com o OneDrive vem na próxima etapa.</div>
+<main class="conteudo" id="app"></main>
+<footer class="rodape">
+  <p>Somorovski Advocacia · Gestão interna do escritório</p>
+</footer>
+
+<dialog id="modal">
+  <form id="modal-form" novalidate>
+    <div class="modal-topo"><h2 id="modal-titulo"></h2><button type="button" class="fechar" data-acao="fechar-modal" aria-label="Fechar">×</button></div>
+    <div class="modal-corpo" id="modal-corpo"></div>
+    <div class="modal-rodape" id="modal-rodape"></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+
+/* ================= Configuração ================= */
+const USUARIOS = [{ id: 'flavia', nome: 'Dra. Flavia' }, { id: 'pacheco', nome: 'Dr. Pacheco' }];
+const AREAS = ['Cível', 'Consumidor', 'Família e Sucessões', 'Trabalhista', 'Previdenciário', 'Bancário', 'Empresarial', 'Tributário', 'Criminal', 'Administrativo', 'Outra'];
+const STATUS_PROC = { ativo: 'Ativo', aguardando: 'Aguardando', suspenso: 'Suspenso', encerrado: 'Encerrado', arquivado: 'Arquivado' };
+const TIPOS_PRAZO = ['Prazo processual', 'Audiência', 'Perícia', 'Reunião com cliente', 'Diligência', 'Administrativo'];
+const POLOS = ['Autor', 'Réu', 'Requerente', 'Requerido', 'Reclamante', 'Reclamado', 'Apelante', 'Apelado', 'Agravante', 'Agravado', 'Interessado'];
+const ESTADOS_CIVIS = ['Solteiro(a)', 'Casado(a)', 'União estável', 'Divorciado(a)', 'Separado(a)', 'Viúvo(a)'];
+const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+
+/* ================= Utilidades ================= */
+const $ = (s, el = document) => el.querySelector(s);
+function esc(v) {
+  if (v == null) return '';
+  return String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const z2 = (n) => String(n).padStart(2, '0');
+const isoLocal = (d) => `${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())}`;
+const hoje = () => isoLocal(new Date());
+function dataDe(iso) { const [a, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(a, m - 1, d); }
+const somaDias = (iso, n) => { const d = dataDe(iso); d.setDate(d.getDate() + n); return isoLocal(d); };
+const diasAte = (iso) => Math.round((dataDe(iso) - dataDe(hoje())) / 86400000);
+function fmtData(iso) { if (!iso) return ''; const [a, m, d] = iso.slice(0, 10).split('-'); return `${d}/${m}/${a}`; }
+const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function fmtDataSemana(iso) { const d = dataDe(iso); return `${DIAS[d.getDay()]}, ${z2(d.getDate())}/${z2(d.getMonth() + 1)}`; }
+function fmtDataLonga(d) { return d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
+const soDigitos = (s) => String(s || '').replace(/\D/g, '');
+function fmtDoc(s) {
+  const d = soDigitos(s);
+  if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+  return s || '';
+}
+function fmtTel(s) {
+  const d = soDigitos(s);
+  if (d.length === 11) return d.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+  if (d.length === 10) return d.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
+  return s || '';
+}
+function fmtMoeda(v) { if (v === '' || v == null) return ''; const n = Number(v); return isNaN(n) ? '' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+const nomeUsuario = (id) => (USUARIOS.find((u) => u.id === id) || {}).nome || '';
+function rotuloPrazo(p) {
+  if (p.status === 'cumprido') return 'Cumprido';
+  const n = diasAte(p.data);
+  if (n < 0) return n === -1 ? 'Venceu ontem' : `Venceu há ${-n} dias`;
+  if (n === 0) return 'Hoje';
+  if (n === 1) return 'Amanhã';
+  return `Em ${n} dias`;
+}
+function classePrazo(p) {
+  if (p.status === 'cumprido') return 'cumprido';
+  const n = diasAte(p.data);
+  if (n < 0) return 'atrasado';
+  if (n <= 1) return 'urgente';
+  if (n <= 7) return 'semana';
+  return 'futuro';
+}
+const ordPrazo = (a, b) => (a.data + (a.hora || '99')).localeCompare(b.data + (b.hora || '99'));
+const ordNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+const normal = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/* ================= Armazenamento =================
+   Nesta etapa os dados ficam no navegador. Na próxima, esta camada
+   passa a ler e gravar o arquivo de dados na pasta do OneDrive. */
+const CHAVE = 'somorovski-escritorio-v1';
+const memoria = {};
+function lerLocal(k) { try { return localStorage.getItem(k); } catch (e) { return memoria[k] ?? null; } }
+function gravarLocal(k, v) { try { localStorage.setItem(k, v); } catch (e) { memoria[k] = v; } }
+
+let db;
+function carregar() {
+  try { const s = lerLocal(CHAVE); if (s) { db = JSON.parse(s); return; } } catch (e) { /* dados inválidos: recomeça com o exemplo */ }
+  db = exemplo(); salvar();
+}
+function salvar() { db.atualizado_em = new Date().toISOString(); gravarLocal(CHAVE, JSON.stringify(db)); }
+
+let usuarioAtual = lerLocal('somorovski-usuario') || 'flavia';
+
+/* Dados fictícios, com datas relativas a hoje para a demonstração parecer viva. */
+function exemplo() {
+  const h = hoje(), d = (n) => somaDias(h, n);
+  const agora = new Date().toISOString();
+  const clientes = [
+    { id: 'c1', tipo: 'PF', nome: 'Mariana Albuquerque Rocha', doc: '123.456.789-09', rg: '2.345.678 SSP/DF', nascimento: '1986-04-12', estado_civil: 'Casado(a)', profissao: 'Professora', telefone: '(61) 99876-5432', email: 'mariana.rocha@exemplo.com', cep: '70000-000', endereco: 'SQN 210, Bloco C', numero: '304', complemento: '', cidade: 'Brasília', uf: 'DF', origem: 'Indicação de cliente', observacoes: 'Prefere contato por WhatsApp, à tarde.' },
+    { id: 'c2', tipo: 'PF', nome: 'João Batista Ferreira', doc: '987.654.321-00', rg: '', nascimento: '1971-09-30', estado_civil: 'Divorciado(a)', profissao: 'Motorista', telefone: '(61) 98123-4567', email: '', cep: '', endereco: 'QNM 12, Conjunto F', numero: '8', complemento: '', cidade: 'Ceilândia', uf: 'DF', origem: 'Instagram', observacoes: '' },
+    { id: 'c3', tipo: 'PJ', nome: 'Construtora Horizonte Ltda', doc: '12.345.678/0001-95', rg: '', nascimento: '', estado_civil: '', profissao: '', telefone: '(61) 3333-2211', email: 'juridico@horizonte.exemplo.com', cep: '', endereco: 'SIA Trecho 3', numero: '120', complemento: 'Sala 4', cidade: 'Brasília', uf: 'DF', origem: 'Indicação', observacoes: 'Contato: Sr. Paulo (financeiro).' },
+    { id: 'c4', tipo: 'PF', nome: 'Helena Duarte Campos', doc: '456.789.123-45', rg: '', nascimento: '1990-01-22', estado_civil: 'Casado(a)', profissao: 'Enfermeira', telefone: '(61) 99654-3210', email: 'helena.campos@exemplo.com', cep: '', endereco: '', numero: '', complemento: '', cidade: 'Taguatinga', uf: 'DF', origem: 'Site', observacoes: '' },
+    { id: 'c5', tipo: 'PF', nome: 'Roberto Nogueira Lima', doc: '321.654.987-11', rg: '', nascimento: '1979-07-03', estado_civil: 'Solteiro(a)', profissao: 'Auxiliar de logística', telefone: '(61) 99111-2233', email: '', cep: '', endereco: '', numero: '', complemento: '', cidade: 'Samambaia', uf: 'DF', origem: 'Indicação', observacoes: '' },
+  ];
+  const processos = [
+    { id: 'p1', cliente_id: 'c1', numero: '0712345-10.2026.8.07.0001', area: 'Consumidor', acao: 'Indenização por cobrança indevida', status: 'ativo', responsavel: 'flavia', tribunal: 'TJDFT', orgao: '1ª Vara Cível de Brasília', comarca: 'Brasília/DF', parte_contraria: 'Banco Exemplo S.A.', polo: 'Autor', valor_causa: '18500', distribuicao: d(-75), descricao: 'Cobranças de tarifas não contratadas e negativação indevida. Pedido de danos morais.',
+      andamentos: [{ id: 'a1', data: d(-75), texto: 'Petição inicial distribuída.' }, { id: 'a2', data: d(-40), texto: 'Citação do réu.' }, { id: 'a3', data: d(-12), texto: 'Contestação juntada pelo banco. Intimação para réplica.' }] },
+    { id: 'p2', cliente_id: 'c2', numero: '1009876-22.2026.4.01.3400', area: 'Previdenciário', acao: 'Restabelecimento de auxílio por incapacidade temporária', status: 'ativo', responsavel: 'flavia', tribunal: 'TRF1', orgao: '23ª Vara Federal (JEF) – SJDF', comarca: 'Brasília/DF', parte_contraria: 'INSS', polo: 'Autor', valor_causa: '42000', distribuicao: d(-120), descricao: 'Benefício cessado sem nova perícia. Laudo particular indica incapacidade.',
+      andamentos: [{ id: 'a4', data: d(-120), texto: 'Distribuição.' }, { id: 'a5', data: d(-30), texto: 'Perícia médica realizada.' }, { id: 'a6', data: d(-3), texto: 'Laudo pericial juntado. Prazo de 15 dias para manifestação.' }] },
+    { id: 'p3', cliente_id: 'c3', numero: '0701111-45.2025.8.07.0016', area: 'Empresarial', acao: 'Ação de cobrança – contrato de fornecimento', status: 'aguardando', responsavel: 'pacheco', tribunal: 'TJDFT', orgao: '3ª Vara Cível de Brasília', comarca: 'Brasília/DF', parte_contraria: 'Fornecedora Alfa Ltda', polo: 'Réu', valor_causa: '230000', distribuicao: d(-300), descricao: 'Defesa em cobrança de suposto saldo contratual.',
+      andamentos: [{ id: 'a7', data: d(-60), texto: 'Sentença de parcial procedência.' }, { id: 'a8', data: d(-8), texto: 'Apelação interposta pela parte autora. Intimação para contrarrazões.' }] },
+    { id: 'p4', cliente_id: 'c4', numero: '0705555-30.2026.8.07.0003', area: 'Família e Sucessões', acao: 'Divórcio consensual com partilha', status: 'ativo', responsavel: 'pacheco', tribunal: 'TJDFT', orgao: '1ª Vara de Família de Ceilândia', comarca: 'Ceilândia/DF', parte_contraria: '', polo: 'Requerente', valor_causa: '', distribuicao: d(-20), descricao: '',
+      andamentos: [{ id: 'a9', data: d(-20), texto: 'Distribuição.' }, { id: 'a10', data: d(-5), texto: 'Designada audiência de conciliação.' }] },
+    { id: 'p5', cliente_id: 'c5', numero: '0000456-78.2026.5.10.0004', area: 'Trabalhista', acao: 'Reclamação trabalhista – horas extras e verbas rescisórias', status: 'ativo', responsavel: 'pacheco', tribunal: 'TRT-10', orgao: '4ª Vara do Trabalho de Brasília', comarca: 'Brasília/DF', parte_contraria: 'Transportes Beta Ltda', polo: 'Reclamante', valor_causa: '58000', distribuicao: d(-45), descricao: '',
+      andamentos: [{ id: 'a11', data: d(-45), texto: 'Reclamação distribuída. Audiência inicial designada.' }] },
+  ];
+  const prazos = [
+    { id: 'z1', processo_id: 'p1', titulo: 'Réplica à contestação', tipo: 'Prazo processual', data: d(-1), hora: '', responsavel: 'flavia', status: 'pendente', observacoes: '' },
+    { id: 'z2', processo_id: 'p5', titulo: 'Audiência inicial', tipo: 'Audiência', data: h, hora: '14:00', responsavel: 'pacheco', status: 'pendente', observacoes: 'Levar testemunha e CTPS original.' },
+    { id: 'z3', processo_id: 'p2', titulo: 'Manifestação sobre o laudo pericial', tipo: 'Prazo processual', data: d(2), hora: '', responsavel: 'flavia', status: 'pendente', observacoes: '' },
+    { id: 'z4', processo_id: '', titulo: 'Reunião com novo cliente (consulta trabalhista)', tipo: 'Reunião com cliente', data: d(3), hora: '10:00', responsavel: 'flavia', status: 'pendente', observacoes: '' },
+    { id: 'z5', processo_id: 'p3', titulo: 'Contrarrazões de apelação', tipo: 'Prazo processual', data: d(5), hora: '', responsavel: 'pacheco', status: 'pendente', observacoes: '' },
+    { id: 'z6', processo_id: 'p4', titulo: 'Audiência de conciliação', tipo: 'Audiência', data: d(9), hora: '10:30', responsavel: 'pacheco', status: 'pendente', observacoes: 'CEJUSC – por videoconferência.' },
+    { id: 'z7', processo_id: '', titulo: 'Pagar anuidade da OAB', tipo: 'Administrativo', data: d(20), hora: '', responsavel: 'flavia', status: 'pendente', observacoes: '' },
+    { id: 'z8', processo_id: 'p1', titulo: 'Emenda à inicial', tipo: 'Prazo processual', data: d(-60), hora: '', responsavel: 'flavia', status: 'cumprido', observacoes: '' },
+  ];
+  return { versao: 1, criado_em: agora, clientes, processos, prazos };
+}
+
+/* ================= Consultas ================= */
+const cliente = (id) => db.clientes.find((c) => c.id === id);
+const processo = (id) => db.processos.find((p) => p.id === id);
+const prazo = (id) => db.prazos.find((p) => p.id === id);
+const processosDe = (clienteId) => db.processos.filter((p) => p.cliente_id === clienteId);
+function rotuloProcesso(p) { const c = cliente(p.cliente_id); return `${c ? c.nome : 'Cliente removido'} · ${p.numero || 'sem número'}`; }
+
+/* ================= Componentes ================= */
+const selo = (status) => `<span class="selo selo-${esc(status)}">${esc(STATUS_PROC[status] || status)}</span>`;
+
+function itemPrazo(p, { mostrarProcesso = true } = {}) {
+  const proc = p.processo_id && processo(p.processo_id);
+  const feito = p.status === 'cumprido';
+  return `<li class="prazo ${classePrazo(p)}">
+    <button type="button" class="check" data-acao="alternar-prazo" data-id="${esc(p.id)}" title="${feito ? 'Marcar como pendente' : 'Marcar como cumprido'}" aria-label="${feito ? 'Marcar como pendente' : 'Marcar como cumprido'}">${feito ? '✓' : ''}</button>
+    <div class="prazo-corpo">
+      <span class="prazo-titulo">${esc(p.titulo)}</span><span class="selo selo-tipo">${esc(p.tipo)}</span>
+      <div class="prazo-info">${fmtDataSemana(p.data)}${p.hora ? ' · ' + esc(p.hora) : ''} · <span class="quando">${rotuloPrazo(p)}</span>${p.responsavel ? ' · ' + esc(nomeUsuario(p.responsavel)) : ''}</div>
+      ${proc && mostrarProcesso ? `<a class="prazo-proc" href="#/processos/${esc(proc.id)}">${esc(rotuloProcesso(proc))}</a>` : ''}
+      ${p.observacoes ? `<div class="prazo-info texto-longo">${esc(p.observacoes)}</div>` : ''}
+    </div>
+    <button type="button" class="btn-link" data-acao="editar-prazo" data-id="${esc(p.id)}">Editar</button>
+  </li>`;
+}
+
+function gruposPrazos(lista, opts) {
+  const grupos = [
+    ['Atrasados', lista.filter((p) => diasAte(p.data) < 0)],
+    ['Hoje', lista.filter((p) => diasAte(p.data) === 0)],
+    ['Próximos 7 dias', lista.filter((p) => { const n = diasAte(p.data); return n > 0 && n <= 7; })],
+    ['Mais adiante', lista.filter((p) => diasAte(p.data) > 7)],
+  ].filter(([, l]) => l.length);
+  if (!grupos.length) return '<p class="vazio">Nenhum prazo pendente.</p>';
+  return grupos.map(([t, l]) => `<div class="grupo-titulo">${t} (${l.length})</div><ul class="prazos-lista">${l.map((p) => itemPrazo(p, opts)).join('')}</ul>`).join('');
+}
+
+function ficha(pares) {
+  const itens = pares.filter(([, v]) => v);
+  if (!itens.length) return '';
+  return `<dl class="ficha">${itens.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+}
+
+/* ================= Telas ================= */
+function vPainel() {
+  const u = nomeUsuario(usuarioAtual);
+  const hr = new Date().getHours();
+  const saud = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
+  const pend = db.prazos.filter((p) => p.status !== 'cumprido').sort(ordPrazo);
+  const nAtras = pend.filter((p) => diasAte(p.data) < 0).length;
+  const nHoje = pend.filter((p) => diasAte(p.data) === 0).length;
+  const nSemana = pend.filter((p) => { const n = diasAte(p.data); return n > 0 && n <= 7; }).length;
+  const nAtivos = db.processos.filter((p) => p.status === 'ativo' || p.status === 'aguardando').length;
+  const proximos = pend.filter((p) => diasAte(p.data) <= 7);
+  const andamentos = db.processos.flatMap((p) => (p.andamentos || []).map((a) => ({ ...a, proc: p })))
+    .sort((a, b) => b.data.localeCompare(a.data)).slice(0, 6);
+
+  return `
+  <h1>${saud}, ${esc(u)}</h1>
+  <p class="sub">${esc(fmtDataLonga(new Date()))}</p>
+  <div class="tiles">
+    <a class="tile ${nAtras ? 'erro' : ''}" href="#/prazos"><span class="num">${nAtras}</span><span class="rot">prazo${nAtras === 1 ? '' : 's'} atrasado${nAtras === 1 ? '' : 's'}</span></a>
+    <a class="tile ${nHoje ? 'atencao' : ''}" href="#/prazos"><span class="num">${nHoje}</span><span class="rot">para hoje</span></a>
+    <a class="tile" href="#/prazos"><span class="num">${nSemana}</span><span class="rot">nos próximos 7 dias</span></a>
+    <a class="tile" href="#/processos"><span class="num">${nAtivos}</span><span class="rot">processos em andamento</span></a>
+    <a class="tile" href="#/clientes"><span class="num">${db.clientes.length}</span><span class="rot">clientes</span></a>
+  </div>
+  <div class="duas">
+    <section class="cartao">
+      <div class="cab-cartao"><h2>Prazos e compromissos</h2><button type="button" class="btn btn-pq" data-acao="novo-prazo">+ Novo prazo</button></div>
+      ${proximos.length ? gruposPrazos(proximos) : '<p class="vazio">Nada vencido nem para os próximos 7 dias.</p>'}
+      <p><a href="#/prazos">Ver todos os prazos →</a></p>
+    </section>
+    <section class="cartao">
+      <h2>Últimos andamentos</h2>
+      ${andamentos.length ? `<ul class="linha-tempo">${andamentos.map((a) => `<li>
+        <span class="data">${fmtData(a.data)}</span>
+        <p>${esc(a.texto)}</p>
+        <a class="contexto" href="#/processos/${esc(a.proc.id)}">${esc(rotuloProcesso(a.proc))}</a>
+      </li>`).join('')}</ul>` : '<p class="vazio">Nenhum andamento registrado.</p>'}
+    </section>
+  </div>`;
+}
+
+const filtros = { prazoStatus: 'pendente', prazoResp: '', prazoTipo: '', procStatus: 'andamento', procBusca: '', cliBusca: '' };
+
+function vPrazos() {
+  const chip = (v, r) => `<button type="button" class="chip ${filtros.prazoStatus === v ? 'ativo' : ''}" data-acao="filtro" data-campo="prazoStatus" data-valor="${v}">${r}</button>`;
+  let lista = db.prazos.slice();
+  if (filtros.prazoResp) lista = lista.filter((p) => p.responsavel === filtros.prazoResp);
+  if (filtros.prazoTipo) lista = lista.filter((p) => p.tipo === filtros.prazoTipo);
+  let corpo;
+  if (filtros.prazoStatus === 'pendente') {
+    corpo = gruposPrazos(lista.filter((p) => p.status !== 'cumprido').sort(ordPrazo));
+  } else {
+    if (filtros.prazoStatus === 'cumprido') lista = lista.filter((p) => p.status === 'cumprido');
+    lista.sort(ordPrazo).reverse();
+    corpo = lista.length ? `<ul class="prazos-lista">${lista.map((p) => itemPrazo(p)).join('')}</ul>` : '<p class="vazio">Nenhum prazo.</p>';
+  }
+  return `
+  <div class="cabecalho"><h1>Prazos e compromissos</h1><button type="button" class="btn" data-acao="novo-prazo">+ Novo prazo</button></div>
+  <div class="chips">
+    ${chip('pendente', 'Pendentes')}${chip('cumprido', 'Cumpridos')}${chip('todos', 'Todos')}
+    <select data-filtro="prazoResp" aria-label="Responsável"><option value="">Todos os responsáveis</option>${USUARIOS.map((u) => `<option value="${u.id}" ${filtros.prazoResp === u.id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>
+    <select data-filtro="prazoTipo" aria-label="Tipo"><option value="">Todos os tipos</option>${TIPOS_PRAZO.map((t) => `<option ${filtros.prazoTipo === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+  </div>
+  <section class="cartao">${corpo}</section>`;
+}
+
+function listaClientes() {
+  const q = normal(filtros.cliBusca);
+  const qd = soDigitos(filtros.cliBusca);
+  const lista = db.clientes.filter((c) => !q || normal(c.nome).includes(q) || (qd && soDigitos(c.doc).includes(qd)) || (qd && soDigitos(c.telefone).includes(qd))).sort(ordNome);
+  if (!lista.length) return '<p class="vazio">Nenhum cliente encontrado.</p>';
+  return `<div class="lista-cartao">${lista.map((c) => {
+    const procs = processosDe(c.id);
+    const ativos = procs.filter((p) => p.status === 'ativo' || p.status === 'aguardando').length;
+    return `<a class="linha-item" href="#/clientes/${esc(c.id)}">
+      <span><span class="li-titulo">${esc(c.nome)}</span><span class="li-sub">${esc([fmtDoc(c.doc), fmtTel(c.telefone)].filter(Boolean).join(' · ') || 'Sem documento ou telefone')}</span></span>
+      <span class="li-dir">${procs.length ? `${procs.length} processo${procs.length > 1 ? 's' : ''}${ativos ? ` · ${ativos} em andamento` : ''}` : 'Sem processos'}</span>
+    </a>`;
+  }).join('')}</div>`;
+}
+
+function vClientes() {
+  return `
+  <div class="cabecalho"><h1>Clientes</h1><button type="button" class="btn" data-acao="novo-cliente">+ Novo cliente</button></div>
+  <div class="busca"><input type="search" data-busca="cliBusca" placeholder="Buscar por nome, CPF/CNPJ ou telefone" value="${esc(filtros.cliBusca)}" aria-label="Buscar clientes"></div>
+  <div id="lista">${listaClientes()}</div>`;
+}
+
+function vCliente(id) {
+  const c = cliente(id);
+  if (!c) return naoEncontrado('Cliente');
+  const procs = processosDe(c.id);
+  const idsProc = new Set(procs.map((p) => p.id));
+  const prazosCli = db.prazos.filter((p) => idsProc.has(p.processo_id) && p.status !== 'cumprido').sort(ordPrazo);
+  const tel = soDigitos(c.telefone);
+  const endereco = [c.endereco, c.numero, c.complemento].filter(Boolean).join(', ') + (c.cidade ? ` – ${c.cidade}${c.uf ? '/' + c.uf : ''}` : '') + (c.cep ? ` · CEP ${c.cep}` : '');
+  return `
+  <p class="migalha"><a href="#/clientes">Clientes</a> /</p>
+  <div class="cabecalho">
+    <div><h1>${esc(c.nome)}</h1><p class="sub">${c.tipo === 'PJ' ? 'Pessoa jurídica' : 'Pessoa física'}${c.origem ? ' · Chegou por: ' + esc(c.origem) : ''}</p></div>
+    <div class="acoes">
+      ${tel.length >= 10 ? `<a class="btn btn-whats btn-pq" href="https://wa.me/55${tel}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+      ${c.email ? `<a class="btn btn-sec btn-pq" href="mailto:${esc(c.email)}">E-mail</a>` : ''}
+      <button type="button" class="btn btn-sec btn-pq" data-acao="editar-cliente" data-id="${esc(c.id)}">Editar dados</button>
+    </div>
+  </div>
+  ${ficha([
+    [c.tipo === 'PJ' ? 'CNPJ' : 'CPF', fmtDoc(c.doc)], ['RG', c.rg], ['Nascimento', fmtData(c.nascimento)], ['Estado civil', c.estado_civil],
+    ['Profissão', c.profissao], ['Telefone', fmtTel(c.telefone)], ['E-mail', c.email], ['Endereço', endereco.replace(/^ – /, '')],
+  ])}
+  ${c.observacoes ? `<section class="cartao"><h2>Observações</h2><p class="texto-longo">${esc(c.observacoes)}</p></section>` : ''}
+  <div class="duas">
+    <section class="cartao">
+      <div class="cab-cartao"><h2>Processos</h2><button type="button" class="btn btn-pq" data-acao="novo-processo" data-cliente="${esc(c.id)}">+ Novo processo</button></div>
+      ${procs.length ? procs.map((p) => `<a class="proc" href="#/processos/${esc(p.id)}">
+        <span class="proc-num">${esc(p.numero || 'Sem número')}</span> ${selo(p.status)}
+        <span class="li-sub">${esc([p.area, p.acao].filter(Boolean).join(' · '))}</span>
+      </a>`).join('') : '<p class="vazio">Nenhum processo cadastrado para este cliente.</p>'}
+    </section>
+    <section class="cartao">
+      <h2>Prazos pendentes</h2>
+      ${prazosCli.length ? `<ul class="prazos-lista">${prazosCli.map((p) => itemPrazo(p)).join('')}</ul>` : '<p class="vazio">Nenhum prazo pendente.</p>'}
+    </section>
+  </div>
+  <section class="cartao zona-perigo" style="margin-top:20px">
+    <h2>Excluir cliente</h2>
+    ${procs.length ? `<p class="dica">Para excluir este cliente, exclua antes os ${procs.length} processo(s) vinculados a ele.</p>`
+      : `<p class="dica">A exclusão é definitiva.</p><button type="button" class="btn btn-perigo btn-pq" data-acao="excluir-cliente" data-id="${esc(c.id)}">Excluir cliente</button>`}
+  </section>`;
+}
+
+function listaProcessos() {
+  const q = normal(filtros.procBusca);
+  let lista = db.processos.slice();
+  if (filtros.procStatus === 'andamento') lista = lista.filter((p) => p.status === 'ativo' || p.status === 'aguardando' || p.status === 'suspenso');
+  else if (filtros.procStatus === 'finalizados') lista = lista.filter((p) => p.status === 'encerrado' || p.status === 'arquivado');
+  if (q) lista = lista.filter((p) => { const c = cliente(p.cliente_id); return [p.numero, p.acao, p.area, p.parte_contraria, p.orgao, c && c.nome].some((v) => normal(v).includes(q)); });
+  lista.sort((a, b) => ordNome({ nome: (cliente(a.cliente_id) || {}).nome || '' }, { nome: (cliente(b.cliente_id) || {}).nome || '' }));
+  if (!lista.length) return '<p class="vazio">Nenhum processo encontrado.</p>';
+  return `<div class="lista-cartao">${lista.map((p) => {
+    const c = cliente(p.cliente_id);
+    const prox = db.prazos.filter((z) => z.processo_id === p.id && z.status !== 'cumprido').sort(ordPrazo)[0];
+    return `<a class="linha-item" href="#/processos/${esc(p.id)}">
+      <span><span class="li-titulo">${esc(c ? c.nome : 'Cliente removido')}${p.parte_contraria ? ' × ' + esc(p.parte_contraria) : ''}</span>
+      <span class="li-sub">${esc(p.numero || 'Sem número')} · ${esc([p.area, p.orgao].filter(Boolean).join(' · '))}</span></span>
+      <span class="li-dir">${selo(p.status)}${prox ? `<br>Próximo: ${fmtDataSemana(prox.data)} – ${esc(prox.titulo)}` : ''}</span>
+    </a>`;
+  }).join('')}</div>`;
+}
+
+function vProcessos() {
+  const chip = (v, r) => `<button type="button" class="chip ${filtros.procStatus === v ? 'ativo' : ''}" data-acao="filtro" data-campo="procStatus" data-valor="${v}">${r}</button>`;
+  return `
+  <div class="cabecalho"><h1>Processos</h1><button type="button" class="btn" data-acao="novo-processo">+ Novo processo</button></div>
+  <div class="chips">${chip('andamento', 'Em andamento')}${chip('finalizados', 'Encerrados e arquivados')}${chip('todos', 'Todos')}</div>
+  <div class="busca"><input type="search" data-busca="procBusca" placeholder="Buscar por número, cliente, parte contrária ou vara" value="${esc(filtros.procBusca)}" aria-label="Buscar processos"></div>
+  <div id="lista">${listaProcessos()}</div>`;
+}
+
+function vProcesso(id) {
+  const p = processo(id);
+  if (!p) return naoEncontrado('Processo');
+  const c = cliente(p.cliente_id);
+  const prazosProc = db.prazos.filter((z) => z.processo_id === p.id).sort(ordPrazo);
+  const pend = prazosProc.filter((z) => z.status !== 'cumprido');
+  const feitos = prazosProc.filter((z) => z.status === 'cumprido').reverse();
+  const ands = (p.andamentos || []).slice().sort((a, b) => b.data.localeCompare(a.data));
+  return `
+  <p class="migalha"><a href="#/processos">Processos</a> /</p>
+  <div class="cabecalho">
+    <div>
+      <h1>${esc(p.numero || 'Processo sem número')}</h1>
+      <p class="sub">${c ? `<a href="#/clientes/${esc(c.id)}">${esc(c.nome)}</a>` : 'Cliente removido'}${p.parte_contraria ? ' × ' + esc(p.parte_contraria) : ''} · ${selo(p.status)}</p>
+    </div>
+    <div class="acoes">
+      ${p.numero ? `<button type="button" class="btn btn-sec btn-pq" data-acao="copiar" data-texto="${esc(p.numero)}">Copiar número</button>` : ''}
+      <button type="button" class="btn btn-sec btn-pq" data-acao="editar-processo" data-id="${esc(p.id)}">Editar dados</button>
+    </div>
+  </div>
+  ${ficha([
+    ['Área', p.area], ['Ação', p.acao], ['Tribunal', p.tribunal], ['Vara / órgão', p.orgao], ['Comarca', p.comarca],
+    ['Polo do cliente', p.polo], ['Responsável', nomeUsuario(p.responsavel)], ['Valor da causa', fmtMoeda(p.valor_causa)], ['Distribuído em', fmtData(p.distribuicao)],
+  ])}
+  ${p.descricao ? `<section class="cartao"><h2>Resumo do caso</h2><p class="texto-longo">${esc(p.descricao)}</p></section>` : ''}
+  <div class="duas">
+    <section class="cartao">
+      <div class="cab-cartao"><h2>Prazos</h2><button type="button" class="btn btn-pq" data-acao="novo-prazo" data-processo="${esc(p.id)}">+ Novo prazo</button></div>
+      ${pend.length ? `<ul class="prazos-lista">${pend.map((z) => itemPrazo(z, { mostrarProcesso: false })).join('')}</ul>` : '<p class="vazio">Nenhum prazo pendente.</p>'}
+      ${feitos.length ? `<details><summary class="dica" style="cursor:pointer">Cumpridos (${feitos.length})</summary><ul class="prazos-lista">${feitos.map((z) => itemPrazo(z, { mostrarProcesso: false })).join('')}</ul></details>` : ''}
+    </section>
+    <section class="cartao">
+      <h2>Andamentos</h2>
+      <form class="form-andamento" data-form="andamento" data-id="${esc(p.id)}">
+        <label>Data<input type="date" name="data" value="${hoje()}" required></label>
+        <label>Andamento<textarea name="texto" required maxlength="5000" placeholder="Ex.: Juntada de contestação. Intimação para réplica."></textarea></label>
+        <div class="largo"><button class="btn btn-pq" type="submit">Registrar andamento</button></div>
+      </form>
+      ${ands.length ? `<ul class="linha-tempo">${ands.map((a) => `<li>
+        <span class="data">${fmtData(a.data)}</span>
+        <p>${esc(a.texto)}</p>
+        <button type="button" class="btn-link perigo" data-acao="excluir-andamento" data-proc="${esc(p.id)}" data-id="${esc(a.id)}">Excluir</button>
+      </li>`).join('')}</ul>` : '<p class="vazio">Nenhum andamento registrado.</p>'}
+    </section>
+  </div>
+  <section class="cartao zona-perigo" style="margin-top:20px">
+    <h2>Excluir processo</h2>
+    <p class="dica">A exclusão é definitiva e apaga também os prazos e andamentos deste processo.${p.status !== 'arquivado' ? ' Se o caso terminou, prefira mudar a situação para “Arquivado”.' : ''}</p>
+    <button type="button" class="btn btn-perigo btn-pq" data-acao="excluir-processo" data-id="${esc(p.id)}">Excluir processo</button>
+  </section>`;
+}
+
+function vDados() {
+  const atual = db.atualizado_em ? new Date(db.atualizado_em).toLocaleString('pt-BR') : '—';
+  return `
+  <h1>Dados e cópias de segurança</h1>
+  <section class="cartao">
+    <h2>Onde estão os dados agora</h2>
+    <p>Nesta versão de demonstração, os dados ficam guardados <strong>apenas neste navegador</strong>. Na próxima etapa, eles passam a ficar num arquivo dentro da pasta do escritório no OneDrive, compartilhada entre a Dra. Flavia e o Dr. Pacheco.</p>
+    <p class="dica">Última alteração: ${esc(atual)} · ${db.clientes.length} clientes · ${db.processos.length} processos · ${db.prazos.length} prazos</p>
+  </section>
+  <section class="cartao">
+    <h2>Cópia de segurança</h2>
+    <p>Baixe um arquivo com todos os dados, ou restaure a partir de um arquivo baixado antes.</p>
+    <div class="acoes">
+      <button type="button" class="btn" data-acao="exportar">Baixar cópia (.json)</button>
+      <label class="btn btn-sec" style="margin:0">Restaurar de um arquivo<input type="file" accept=".json,application/json" data-acao-arquivo="importar" hidden></label>
+    </div>
+  </section>
+  <section class="cartao zona-perigo">
+    <h2>Recomeçar a demonstração</h2>
+    <p class="dica">Apaga tudo o que foi digitado neste navegador e volta aos dados de exemplo.</p>
+    <button type="button" class="btn btn-perigo btn-pq" data-acao="restaurar-exemplo">Voltar aos dados de exemplo</button>
+  </section>`;
+}
+
+function vEmBreve(nome, etapa, texto) {
+  return `<h1>${esc(nome)}</h1><section class="cartao"><p><strong>Chega na ${esc(etapa)}.</strong> ${esc(texto)}</p><p><a href="#/">← Voltar ao painel</a></p></section>`;
+}
+function naoEncontrado(o) { return `<h1>${o} não encontrado</h1><p>Ele pode ter sido excluído.</p><p><a href="#/">← Voltar ao painel</a></p>`; }
+
+/* ================= Formulários ================= */
+function opcoesHTML(op, val, vazio) {
+  return (vazio === false ? '' : `<option value="">${esc(vazio || 'Selecione')}</option>`) + op.map((o) => {
+    const [ov, ol] = Array.isArray(o) ? o : [o, o];
+    return `<option value="${esc(ov)}"${String(ov) === String(val ?? '') ? ' selected' : ''}>${esc(ol)}</option>`;
+  }).join('');
+}
+function campoHTML(c, v) {
+  const val = v[c.n] ?? c.padrao ?? '';
+  const req = c.req ? ' required' : '';
+  let ctrl;
+  if (c.t === 'select') ctrl = `<select name="${c.n}"${req}>${opcoesHTML(c.op, val, c.vazio)}</select>`;
+  else if (c.t === 'textarea') ctrl = `<textarea name="${c.n}" rows="${c.rows || 3}"${req} maxlength="5000">${esc(val)}</textarea>`;
+  else ctrl = `<input name="${c.n}" type="${c.t || 'text'}" value="${esc(val)}"${req} ${c.attrs || ''}>`;
+  return `<label class="${c.largo ? 'largo' : ''}">${esc(c.r)}${c.req ? ' <small>(obrigatório)</small>' : ''}${ctrl}</label>`;
+}
+
+let aoEnviarModal = null;
+function abrirForm({ titulo, secoes, valores = {}, aoSalvar, excluir }) {
+  $('#modal-titulo').textContent = titulo;
+  $('#modal-corpo').innerHTML = secoes.map((s) => `<fieldset>${s.legenda ? `<legend>${esc(s.legenda)}</legend>` : ''}<div class="grade">${s.campos.map((c) => campoHTML(c, valores)).join('')}</div></fieldset>`).join('');
+  $('#modal-rodape').innerHTML = `${excluir ? '<button type="button" class="btn btn-link perigo esq" data-acao="excluir-modal">Excluir</button>' : ''}
+    <button type="button" class="btn btn-sec" data-acao="fechar-modal">Cancelar</button><button type="submit" class="btn">Salvar</button>`;
+  aoEnviarModal = { aoSalvar, excluir };
+  const m = $('#modal');
+  if (m.showModal) m.showModal(); else m.setAttribute('open', '');
+  const primeiro = $('#modal-corpo input, #modal-corpo select, #modal-corpo textarea');
+  if (primeiro) primeiro.focus();
+}
+function fecharModal() { const m = $('#modal'); if (m.close) m.close(); else m.removeAttribute('open'); aoEnviarModal = null; }
+
+$('#modal-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+  if (!f.checkValidity()) { f.reportValidity(); return; }
+  const dados = {};
+  new FormData(f).forEach((v, k) => { dados[k] = typeof v === 'string' ? v.trim() : v; });
+  if (aoEnviarModal && aoEnviarModal.aoSalvar(dados) !== false) { salvar(); fecharModal(); render(); toast('Salvo.'); }
+});
+
+const camposCliente = () => [
+  { legenda: 'Identificação', campos: [
+    { n: 'nome', r: 'Nome completo ou razão social', req: true, largo: true, attrs: 'maxlength="150"' },
+    { n: 'tipo', r: 'Tipo', t: 'select', op: [['PF', 'Pessoa física'], ['PJ', 'Pessoa jurídica']], padrao: 'PF', vazio: false },
+    { n: 'doc', r: 'CPF ou CNPJ', attrs: 'inputmode="numeric" data-mascara="doc" maxlength="18"' },
+    { n: 'rg', r: 'RG', attrs: 'maxlength="30"' },
+    { n: 'nascimento', r: 'Data de nascimento', t: 'date' },
+    { n: 'estado_civil', r: 'Estado civil', t: 'select', op: ESTADOS_CIVIS },
+    { n: 'profissao', r: 'Profissão', attrs: 'maxlength="80"' },
+  ] },
+  { legenda: 'Contato', campos: [
+    { n: 'telefone', r: 'Celular / telefone', attrs: 'inputmode="numeric" data-mascara="tel" maxlength="15"' },
+    { n: 'email', r: 'E-mail', t: 'email', attrs: 'maxlength="120"' },
+  ] },
+  { legenda: 'Endereço', campos: [
+    { n: 'cep', r: 'CEP', attrs: 'inputmode="numeric" data-mascara="cep" maxlength="9"' },
+    { n: 'endereco', r: 'Endereço', largo: true, attrs: 'maxlength="150"' },
+    { n: 'numero', r: 'Número', attrs: 'maxlength="10"' },
+    { n: 'complemento', r: 'Complemento', attrs: 'maxlength="60"' },
+    { n: 'cidade', r: 'Cidade', attrs: 'maxlength="80"' },
+    { n: 'uf', r: 'Estado', t: 'select', op: UFS },
+  ] },
+  { legenda: 'Outras informações', campos: [
+    { n: 'origem', r: 'Como chegou ao escritório', attrs: 'maxlength="80" placeholder="Indicação, Instagram, site…"' },
+    { n: 'observacoes', r: 'Observações', t: 'textarea', largo: true },
+  ] },
+];
+
+const camposProcesso = () => [
+  { legenda: 'Processo', campos: [
+    { n: 'cliente_id', r: 'Cliente', t: 'select', req: true, largo: true, op: db.clientes.slice().sort(ordNome).map((c) => [c.id, c.nome]) },
+    { n: 'numero', r: 'Número do processo', attrs: 'maxlength="40" placeholder="0000000-00.0000.0.00.0000"' },
+    { n: 'area', r: 'Área', t: 'select', op: AREAS },
+    { n: 'acao', r: 'Tipo de ação', largo: true, attrs: 'maxlength="150"' },
+    { n: 'status', r: 'Situação', t: 'select', op: Object.entries(STATUS_PROC), padrao: 'ativo', vazio: false },
+    { n: 'responsavel', r: 'Responsável', t: 'select', op: USUARIOS.map((u) => [u.id, u.nome]), padrao: usuarioAtual },
+  ] },
+  { legenda: 'Juízo e partes', campos: [
+    { n: 'tribunal', r: 'Tribunal', attrs: 'maxlength="40" placeholder="TJDFT, TRF1, TRT-10…"' },
+    { n: 'orgao', r: 'Vara / órgão julgador', attrs: 'maxlength="120"' },
+    { n: 'comarca', r: 'Comarca', attrs: 'maxlength="80"' },
+    { n: 'parte_contraria', r: 'Parte contrária', largo: true, attrs: 'maxlength="150"' },
+    { n: 'polo', r: 'Polo do cliente', t: 'select', op: POLOS },
+    { n: 'valor_causa', r: 'Valor da causa (R$)', t: 'number', attrs: 'min="0" step="0.01"' },
+    { n: 'distribuicao', r: 'Data de distribuição', t: 'date' },
+  ] },
+  { campos: [{ n: 'descricao', r: 'Resumo do caso', t: 'textarea', largo: true, rows: 4 }] },
+];
+
+const camposPrazo = () => [
+  { campos: [
+    { n: 'titulo', r: 'O que precisa ser feito', req: true, largo: true, attrs: 'maxlength="150" placeholder="Ex.: Réplica à contestação"' },
+    { n: 'tipo', r: 'Tipo', t: 'select', op: TIPOS_PRAZO, padrao: 'Prazo processual', vazio: false },
+    { n: 'data', r: 'Data', t: 'date', req: true },
+    { n: 'hora', r: 'Horário', t: 'time' },
+    { n: 'responsavel', r: 'Responsável', t: 'select', op: USUARIOS.map((u) => [u.id, u.nome]), padrao: usuarioAtual },
+    { n: 'processo_id', r: 'Processo', t: 'select', largo: true, vazio: 'Sem processo vinculado', op: db.processos.slice().sort((a, b) => rotuloProcesso(a).localeCompare(rotuloProcesso(b), 'pt-BR')).map((p) => [p.id, rotuloProcesso(p)]) },
+    { n: 'status', r: 'Situação', t: 'select', op: [['pendente', 'Pendente'], ['cumprido', 'Cumprido']], padrao: 'pendente', vazio: false },
+    { n: 'observacoes', r: 'Observações', t: 'textarea', largo: true },
+  ] },
+];
+
+function formCliente(id) {
+  const c = id ? cliente(id) : null;
+  abrirForm({
+    titulo: c ? 'Editar cliente' : 'Novo cliente', secoes: camposCliente(), valores: c || {},
+    aoSalvar: (d) => {
+      if (c) Object.assign(c, d);
+      else { const novo = { id: uid(), criado_em: new Date().toISOString(), ...d }; db.clientes.push(novo); setTimeout(() => { location.hash = '#/clientes/' + novo.id; }); }
+    },
+  });
+}
+function formProcesso(id, clienteId) {
+  if (!db.clientes.length) { toast('Cadastre um cliente primeiro.'); return; }
+  const p = id ? processo(id) : null;
+  abrirForm({
+    titulo: p ? 'Editar processo' : 'Novo processo', secoes: camposProcesso(), valores: p || { cliente_id: clienteId || '' },
+    aoSalvar: (d) => {
+      if (p) Object.assign(p, d);
+      else { const novo = { id: uid(), criado_em: new Date().toISOString(), andamentos: [], ...d }; db.processos.push(novo); setTimeout(() => { location.hash = '#/processos/' + novo.id; }); }
+    },
+  });
+}
+function formPrazo(id, processoId) {
+  const z = id ? prazo(id) : null;
+  abrirForm({
+    titulo: z ? 'Editar prazo' : 'Novo prazo ou compromisso', secoes: camposPrazo(), valores: z || { processo_id: processoId || '', data: hoje() },
+    aoSalvar: (d) => { if (z) Object.assign(z, d); else db.prazos.push({ id: uid(), criado_em: new Date().toISOString(), ...d }); },
+    excluir: z ? () => { if (!confirm('Excluir este prazo definitivamente?')) return false; db.prazos = db.prazos.filter((x) => x.id !== z.id); } : null,
+  });
+}
+
+/* ================= Navegação ================= */
+const MENU = [
+  ['', 'Painel'], ['prazos', 'Prazos'], ['clientes', 'Clientes'], ['processos', 'Processos'],
+  ['agenda', 'Agenda', true], ['financeiro', 'Financeiro', true], ['dados', 'Dados'],
+];
+function rotaAtual() { const [sec = '', id] = location.hash.replace(/^#\/?/, '').split('/'); return { sec, id: id ? decodeURIComponent(id) : '' }; }
+
+function render() {
+  const { sec, id } = rotaAtual();
+  $('#menu').innerHTML = MENU.map(([r, nome, breve]) => `<a href="#/${r}" class="${r === sec ? 'ativo' : ''} ${breve ? 'breve' : ''}">${nome}${breve ? '<small>em breve</small>' : ''}</a>`).join('');
+  const telas = {
+    '': vPainel, prazos: vPrazos, dados: vDados,
+    clientes: () => (id ? vCliente(id) : vClientes()),
+    processos: () => (id ? vProcesso(id) : vProcessos()),
+    agenda: () => vEmBreve('Agenda', 'Etapa 2', 'A agenda vai mostrar os prazos do escritório junto com os eventos do Google Agenda, em visão de dia, semana e mês, e permitir enviar audiências e prazos para o Google Agenda.'),
+    financeiro: () => vEmBreve('Financeiro', 'Etapa 3', 'Contas a pagar e a receber, honorários e parcelas por cliente, fluxo de caixa e relatório mensal.'),
+  };
+  $('#app').innerHTML = (telas[sec] || vPainel)();
+  document.title = (MENU.find(([r]) => r === sec) || [, 'Painel'])[1] + ' · Somorovski Advocacia';
+}
+
+function preencherUsuarios() {
+  $('#usuario').innerHTML = USUARIOS.map((u) => `<option value="${u.id}" ${u.id === usuarioAtual ? 'selected' : ''}>${esc(u.nome)}</option>`).join('');
+}
+
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('mostrar'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('mostrar'), 2200); }
+
+/* ================= Eventos ================= */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-acao]');
+  if (!b) return;
+  const { acao, id } = b.dataset;
+  switch (acao) {
+    case 'fechar-modal': fecharModal(); break;
+    case 'excluir-modal':
+      if (aoEnviarModal && aoEnviarModal.excluir && aoEnviarModal.excluir() !== false) { salvar(); fecharModal(); render(); toast('Excluído.'); }
+      break;
+    case 'novo-cliente': formCliente(); break;
+    case 'editar-cliente': formCliente(id); break;
+    case 'novo-processo': formProcesso(null, b.dataset.cliente); break;
+    case 'editar-processo': formProcesso(id); break;
+    case 'novo-prazo': formPrazo(null, b.dataset.processo); break;
+    case 'editar-prazo': formPrazo(id); break;
+    case 'alternar-prazo': {
+      const z = prazo(id); if (!z) break;
+      z.status = z.status === 'cumprido' ? 'pendente' : 'cumprido';
+      z.cumprido_em = z.status === 'cumprido' ? new Date().toISOString() : '';
+      z.cumprido_por = z.status === 'cumprido' ? usuarioAtual : '';
+      salvar(); render(); toast(z.status === 'cumprido' ? 'Marcado como cumprido.' : 'Voltou para pendente.');
+      break;
+    }
+    case 'excluir-cliente': {
+      const c = cliente(id); if (!c) break;
+      if (!confirm(`Excluir o cliente “${c.nome}” definitivamente?`)) break;
+      db.clientes = db.clientes.filter((x) => x.id !== id); salvar(); location.hash = '#/clientes'; toast('Cliente excluído.');
+      break;
+    }
+    case 'excluir-processo': {
+      const p = processo(id); if (!p) break;
+      if (!confirm(`Excluir o processo ${p.numero || 'sem número'}, com seus prazos e andamentos? Isso não pode ser desfeito.`)) break;
+      db.processos = db.processos.filter((x) => x.id !== id);
+      db.prazos = db.prazos.filter((z) => z.processo_id !== id);
+      salvar(); location.hash = '#/processos'; toast('Processo excluído.');
+      break;
+    }
+    case 'excluir-andamento': {
+      const p = processo(b.dataset.proc); if (!p) break;
+      if (!confirm('Excluir este andamento?')) break;
+      p.andamentos = (p.andamentos || []).filter((a) => a.id !== id); salvar(); render();
+      break;
+    }
+    case 'filtro': filtros[b.dataset.campo] = b.dataset.valor; render(); break;
+    case 'copiar':
+      try { navigator.clipboard.writeText(b.dataset.texto).then(() => toast('Número copiado.'), () => toast('Não foi possível copiar.')); } catch (err) { toast('Não foi possível copiar.'); }
+      break;
+    case 'exportar': {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `escritorio-backup-${hoje()}.json`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      break;
+    }
+    case 'restaurar-exemplo':
+      if (!confirm('Apagar tudo o que foi digitado neste navegador e voltar aos dados de exemplo?')) break;
+      db = exemplo(); salvar(); render(); toast('Dados de exemplo restaurados.');
+      break;
+  }
+});
+
+document.addEventListener('submit', (e) => {
+  const f = e.target;
+  if (f.dataset.form !== 'andamento') return;
+  e.preventDefault();
+  const p = processo(f.dataset.id); if (!p) return;
+  const dados = Object.fromEntries(new FormData(f));
+  if (!dados.texto.trim()) return;
+  (p.andamentos = p.andamentos || []).push({ id: uid(), data: dados.data, texto: dados.texto.trim(), por: usuarioAtual });
+  salvar(); render(); toast('Andamento registrado.');
+});
+
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 'usuario') { usuarioAtual = t.value; gravarLocal('somorovski-usuario', usuarioAtual); render(); return; }
+  if (t.dataset.filtro) { filtros[t.dataset.filtro] = t.value; render(); return; }
+  if (t.dataset.acaoArquivo === 'importar' && t.files[0]) {
+    const leitor = new FileReader();
+    leitor.onload = () => {
+      try {
+        const novo = JSON.parse(leitor.result);
+        if (!Array.isArray(novo.clientes) || !Array.isArray(novo.processos) || !Array.isArray(novo.prazos)) throw new Error('formato');
+        if (!confirm(`Substituir os dados atuais pelos do arquivo (${novo.clientes.length} clientes, ${novo.processos.length} processos)?`)) return;
+        db = novo; salvar(); render(); toast('Dados restaurados.');
+      } catch (err) { alert('Este arquivo não é uma cópia de segurança válida deste aplicativo.'); }
+    };
+    leitor.readAsText(t.files[0]);
+  }
+});
+
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.busca) {
+    filtros[t.dataset.busca] = t.value;
+    $('#lista').innerHTML = t.dataset.busca === 'cliBusca' ? listaClientes() : listaProcessos();
+    return;
+  }
+  const m = t.dataset.mascara; if (!m) return;
+  let d = soDigitos(t.value);
+  if (m === 'doc') {
+    d = d.slice(0, 14);
+    t.value = d.length <= 11
+      ? d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+      : d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+  } else if (m === 'tel') {
+    d = d.slice(0, 11);
+    t.value = d.replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d)(\d{4})$/, '$1-$2');
+  } else if (m === 'cep') {
+    t.value = d.slice(0, 8).replace(/(\d{5})(\d)/, '$1-$2');
+  }
+});
+
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+
+carregar();
+preencherUsuarios();
+render();
+</script>
+</body>
+</html>
