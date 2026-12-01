@@ -214,6 +214,33 @@ dialog::backdrop { background: rgba(46,42,45,.45); }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--texto); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: .92rem; z-index: 50; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.mostrar { opacity: 1; }
 
+/* Horas */
+.crono { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; border-color: var(--malva); box-shadow: 0 0 0 3px var(--malva-claro); }
+.crono-tempo { font-family: var(--serifa); font-size: 2.4rem; font-weight: 700; color: var(--malva-escuro); font-variant-numeric: lining-nums tabular-nums; }
+.crono-info { flex: 1; min-width: 200px; }
+.crono-menu { background: #fff; color: var(--malva-escuro); border-radius: 999px; padding: 0 7px; font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sub-h { font-size: 1.1rem; margin: 18px 0 8px; }
+
+/* Recibo */
+.recibo { background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); padding: 40px 48px; max-width: 760px; margin: 0 auto; color: #222; }
+.recibo-topo { border-bottom: 2px solid var(--malva); padding-bottom: 14px; margin-bottom: 26px; }
+.recibo-marca { font-family: var(--serifa); font-size: 2rem; font-weight: 600; color: var(--malva-escuro); line-height: 1.1; }
+.recibo-dados { font-size: .85rem; color: #555; margin-top: 6px; line-height: 1.5; }
+.recibo-titulo { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; font-family: var(--serifa); font-size: 1.5rem; font-weight: 700; letter-spacing: .06em; font-variant-numeric: lining-nums; }
+.recibo-valor { border: 2px solid var(--malva-escuro); border-radius: 8px; padding: 2px 14px; letter-spacing: 0; }
+.recibo-texto { font-size: 1.05rem; line-height: 1.8; text-align: justify; margin: 0 0 14px; }
+.recibo-data { text-align: right; margin: 30px 0 60px; font-size: 1.05rem; }
+.recibo-assinatura { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .95rem; }
+.recibo-assinatura .linha { width: 320px; max-width: 100%; border-top: 1px solid #333; margin-bottom: 6px; }
+.recibo-assinatura span:not(.linha) { color: #555; font-size: .88rem; }
+@media print {
+  @page { margin: 18mm; }
+  body { background: #fff; display: block; }
+  .topo, #faixa, .rodape, .nao-imprimir, .toast, dialog { display: none !important; }
+  .conteudo { padding: 0; max-width: none; }
+  .recibo { border: 0; padding: 0; max-width: none; }
+}
+
 /* Financeiro */
 .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); margin: 4px 0 18px; overflow-x: auto; scrollbar-width: none; }
 .abas a { padding: 10px 14px; text-decoration: none; color: var(--suave); border-bottom: 3px solid transparent; white-space: nowrap; font-size: .95rem; }
@@ -344,7 +371,10 @@ label.caixa input { width: auto; margin-top: 4px; }
 'use strict';
 
 /* ================= Configuração ================= */
-const USUARIOS = [{ id: 'flavia', nome: 'Dra. Flavia' }, { id: 'pacheco', nome: 'Dr. Pacheco' }];
+/* Equipe: fica no arquivo de dados (vale para todos os computadores). Sem cadastro, usa estes dois. */
+const USUARIOS_PADRAO = [{ id: 'flavia', nome: 'Dra. Flavia', nome_completo: '', oab: '', email: '', ativo: true }, { id: 'pacheco', nome: 'Dr. Pacheco', nome_completo: '', oab: '', email: '', ativo: true }];
+function usuarios() { return (db && db.config && Array.isArray(db.config.usuarios) && db.config.usuarios.length) ? db.config.usuarios : USUARIOS_PADRAO; }
+const usuariosAtivos = () => usuarios().filter((u) => u.ativo !== false);
 const AREAS = ['Cível', 'Consumidor', 'Família e Sucessões', 'Trabalhista', 'Previdenciário', 'Bancário', 'Empresarial', 'Tributário', 'Criminal', 'Administrativo', 'Outra'];
 const STATUS_PROC = { ativo: 'Ativo', aguardando: 'Aguardando', suspenso: 'Suspenso', encerrado: 'Encerrado', arquivado: 'Arquivado' };
 const TIPOS_PRAZO = ['Prazo processual', 'Audiência', 'Perícia', 'Reunião com cliente', 'Diligência', 'Administrativo'];
@@ -383,7 +413,7 @@ function fmtTel(s) {
   return s || '';
 }
 function fmtMoeda(v) { if (v === '' || v == null) return ''; const n = Number(v); return isNaN(n) ? '' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
-const nomeUsuario = (id) => (USUARIOS.find((u) => u.id === id) || {}).nome || '';
+const nomeUsuario = (id) => (usuarios().find((u) => u.id === id) || {}).nome || '';
 function rotuloPrazo(p) {
   if (p.status === 'cumprido') return 'Cumprido';
   const n = diasAte(p.data);
@@ -428,8 +458,8 @@ let ultimaMod = 0;         // data de modificação do arquivo na última leitur
 let statusSync = '';
 let erroSync = '';
 
-const COLECOES = ['clientes', 'processos', 'prazos', 'lancamentos', 'recorrencias'];
-function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], lancamentos: [], recorrencias: [], excluidos: {}, config: {} }; }
+const COLECOES = ['clientes', 'processos', 'prazos', 'lancamentos', 'recorrencias', 'horas'];
+function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], lancamentos: [], recorrencias: [], horas: [], excluidos: {}, config: {} }; }
 let db = vazio();
 const agoraISO = () => new Date().toISOString();
 function tocar(r) { r.alterado_em = agoraISO(); return r; }
@@ -468,11 +498,11 @@ function mesclar(a, b) {
   const config = ((a.config && a.config.alterado_em) || '') > ((b.config && b.config.alterado_em) || '') ? a.config : (b.config || a.config);
   return {
     versao: 1, criado_em: a.criado_em || b.criado_em, config: config || {},
-    clientes: col('clientes'), processos, prazos: col('prazos'), lancamentos: col('lancamentos'), recorrencias: col('recorrencias'), excluidos: exc,
+    clientes: col('clientes'), processos, prazos: col('prazos'), lancamentos: col('lancamentos'), recorrencias: col('recorrencias'), horas: col('horas'), excluidos: exc,
     atualizado_em: [a.atualizado_em || '', b.atualizado_em || ''].sort().pop(),
   };
 }
-const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.lancamentos, d.recorrencias, d.config]);
+const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.lancamentos, d.recorrencias, d.horas, d.config]);
 
 /* Guarda a pasta escolhida no navegador, para não precisar escolher de novo. */
 function guardaPasta(op, valor) {
@@ -620,7 +650,7 @@ async function reabrirPasta() {
 function carregarDemo() {
   modo = 'demo';
   gravarLocal('somorovski-modo', 'demo');
-  try { const s = lerLocal(CHAVE); db = s ? normalizarDb(JSON.parse(s)) : exemplo(); } catch (e) { db = exemplo(); }
+  try { const s = lerLocal(CHAVE); db = normalizarDb(s ? JSON.parse(s) : exemplo()); } catch (e) { db = normalizarDb(exemplo()); }
   if (!db.lancamentos.length && !db.recorrencias.length) Object.assign(db, exemploFinanceiro(db)); // demonstrações antigas
   gerarRecorrencias();
   gravarLocal(CHAVE, JSON.stringify(db));
@@ -1022,7 +1052,7 @@ function vPrazos() {
   <div class="cabecalho"><h1>Prazos e compromissos</h1><button type="button" class="btn" data-acao="novo-prazo">+ Novo prazo</button></div>
   <div class="chips">
     ${chip('pendente', 'Pendentes')}${chip('cumprido', 'Cumpridos')}${chip('todos', 'Todos')}
-    <select data-filtro="prazoResp" aria-label="Responsável"><option value="">Todos os responsáveis</option>${USUARIOS.map((u) => `<option value="${u.id}" ${filtros.prazoResp === u.id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>
+    <select data-filtro="prazoResp" aria-label="Responsável"><option value="">Todos os responsáveis</option>${usuariosAtivos().map((u) => `<option value="${u.id}" ${filtros.prazoResp === u.id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>
     <select data-filtro="prazoTipo" aria-label="Tipo"><option value="">Todos os tipos</option>${TIPOS_PRAZO.map((t) => `<option ${filtros.prazoTipo === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
   </div>
   <section class="cartao">${corpo}</section>`;
@@ -1140,12 +1170,14 @@ function vProcesso(id) {
     </div>
     <div class="acoes">
       ${p.numero ? `<button type="button" class="btn btn-sec btn-pq" data-acao="copiar" data-texto="${esc(p.numero)}">Copiar número</button>` : ''}
+      <button type="button" class="btn btn-sec btn-pq" data-acao="nova-hora" data-cliente="${esc(p.cliente_id)}" data-processo="${esc(p.id)}">+ Horas</button>
       <button type="button" class="btn btn-sec btn-pq" data-acao="editar-processo" data-id="${esc(p.id)}">Editar dados</button>
     </div>
   </div>
   ${ficha([
     ['Área', p.area], ['Ação', p.acao], ['Tribunal', p.tribunal], ['Vara / órgão', p.orgao], ['Comarca', p.comarca],
     ['Polo do cliente', p.polo], ['Responsável', nomeUsuario(p.responsavel)], ['Valor da causa', fmtMoeda(p.valor_causa)], ['Distribuído em', fmtData(p.distribuicao)],
+    ['Horas registradas', (() => { const m = db.horas.filter((h) => h.processo_id === p.id).reduce((s2, h) => s2 + num(h.minutos), 0); return m ? fmtDuracao(m) : ''; })()],
   ])}
   ${p.descricao ? `<section class="cartao"><h2>Resumo do caso</h2><p class="texto-longo">${esc(p.descricao)}</p></section>` : ''}
   <div class="duas">
@@ -1193,8 +1225,10 @@ function vDados() {
         ${suportaPasta ? '<button type="button" class="btn" data-acao="escolher-pasta">Usar a pasta do escritório no OneDrive</button>' : ''}
       </section>`;
   return `
-  <h1>Dados e cópias de segurança</h1>
+  <h1>Dados e configurações</h1>
   ${onde}
+  ${secaoEscritorio()}
+  ${secaoEquipe()}
   <section class="cartao">
     <h2>Cópia de segurança manual</h2>
     <p>Baixe um arquivo com todos os dados, ou restaure a partir de uma cópia (inclusive as cópias automáticas da subpasta <code>${PASTA_COPIAS}</code>).</p>
@@ -1251,7 +1285,7 @@ function vSemSuporte() {
 }
 
 /* ---------- Financeiro ---------- */
-const CAT_RECEITA = ['Honorários à vista', 'Honorários parcelados', 'Mensalidade', 'Honorários de êxito', 'Sucumbência', 'Reembolso de despesas', 'Consulta', 'Outras receitas'];
+const CAT_RECEITA = ['Honorários à vista', 'Honorários parcelados', 'Mensalidade', 'Honorários de êxito', 'Sucumbência', 'Honorários por hora', 'Reembolso de despesas', 'Consulta', 'Outras receitas'];
 const CAT_DESPESA = ['I.A.', 'OAB', 'Contador', 'Cartão de crédito', 'Empréstimos', 'Impostos', 'Despesas de clientes', 'Aluguel e condomínio', 'Sistemas e internet', 'Outras despesas'];
 const FORMAS = ['Pix', 'Transferência', 'Boleto', 'Cartão', 'Dinheiro', 'Débito automático'];
 const HORIZONTE_MESES = 2; // mensalidades e despesas fixas são lançadas até 2 meses à frente
@@ -1322,7 +1356,8 @@ function linhaLanc(l, { mostrarCliente = true } = {}) {
   return `<div class="lanc ${sit}">
     <button type="button" class="lanc-corpo" data-acao="editar-lanc" data-id="${esc(l.id)}"><span class="li-titulo">${esc(l.descricao)}</span><span class="li-sub">${esc(sub)}</span></button>
     <span class="lanc-dir"><span class="valor ${l.tipo}">${l.tipo === 'despesa' ? '− ' : ''}${valor}</span>${parcial}<span class="li-sub">${quando} ${seloSit(l)}</span></span>
-    ${sit === 'pendente' || sit === 'atrasado' ? `<button type="button" class="btn btn-sec btn-pq" data-acao="quitar" data-id="${esc(l.id)}">${l.tipo === 'receita' ? 'Recebido' : 'Pago'}</button>` : '<span></span>'}
+    ${sit === 'pendente' || sit === 'atrasado' ? `<button type="button" class="btn btn-sec btn-pq" data-acao="quitar" data-id="${esc(l.id)}">${l.tipo === 'receita' ? 'Recebido' : 'Pago'}</button>`
+      : sit === 'pago' && l.tipo === 'receita' ? `<button type="button" class="btn-link" data-acao="recibo" data-lanc="${esc(l.id)}" data-id="${esc(pagamentosDe(l).slice(-1)[0].id)}">Recibo</button>` : '<span></span>'}
   </div>`;
 }
 function listaLancHTML(lista, opts) {
@@ -1512,6 +1547,292 @@ function finCliente(c) {
   </section>`;
 }
 
+/* ---------- Equipe e dados do escritório ---------- */
+const escritorio = () => ({ nome: 'Somorovski Advocacia', documento: '', registro: '', endereco: '', cidade: '', uf: '', telefone: '', email: '', valor_hora: '', ...((db.config && db.config.escritorio) || {}) });
+function gravarConfig(parcial) { db.config = { ...(db.config || {}), ...parcial, alterado_em: agoraISO() }; }
+
+function secaoEquipe() {
+  const lista = usuarios();
+  return `<section class="cartao">
+    <div class="cab-cartao"><h2>Equipe</h2><button type="button" class="btn btn-pq" data-acao="novo-usuario">+ Nova pessoa</button></div>
+    <p class="dica">Quem aparece em “Responsável”, no seletor do topo e nos recibos. Quem sai do escritório pode ser desativado: o histórico continua com o nome dela.</p>
+    <div class="lista-cartao">${lista.map((u) => `<div class="lanc ${u.ativo === false ? 'pago' : ''}">
+      <button type="button" class="lanc-corpo" data-acao="editar-usuario" data-id="${esc(u.id)}"><span class="li-titulo">${esc(u.nome)}${u.ativo === false ? ' (desativado)' : ''}</span>
+      <span class="li-sub">${esc([u.nome_completo, u.oab ? 'OAB ' + u.oab : '', u.email].filter(Boolean).join(' · ') || 'Clique para completar nome completo e OAB (usados nos recibos)')}</span></button>
+      <span></span><button type="button" class="btn btn-sec btn-pq" data-acao="editar-usuario" data-id="${esc(u.id)}">Editar</button>
+    </div>`).join('')}</div>
+    <p class="dica">Para uma pessoa nova usar o app no computador dela, compartilhe com ela a pasta do escritório no OneDrive (com permissão de edição) e peça para abrir o app e escolher essa pasta.</p>
+  </section>`;
+}
+function formUsuario(id) {
+  const lista = usuarios().map((u) => ({ ...u }));
+  const u = id ? lista.find((x) => x.id === id) : null;
+  abrirForm({
+    titulo: u ? 'Editar pessoa da equipe' : 'Nova pessoa da equipe',
+    valores: u || { ativo: true },
+    secoes: [{ campos: [
+      { n: 'nome', r: 'Como aparece no app', req: true, attrs: 'maxlength="40" placeholder="Ex.: Dra. Ana"' },
+      { n: 'nome_completo', r: 'Nome completo', attrs: 'maxlength="120"' },
+      { n: 'oab', r: 'Inscrição na OAB', attrs: 'maxlength="30" placeholder="Ex.: DF 12.345"' },
+      { n: 'email', r: 'E-mail', t: 'email', attrs: 'maxlength="120"' },
+      { n: 'ativo', r: 'Ativo (aparece nas listas de responsável)', t: 'checkbox' },
+    ] }],
+    aoSalvar: (d) => {
+      d.ativo = d.ativo === '1';
+      if (u) Object.assign(u, d); else lista.push({ id: uid(), ...d });
+      if (!lista.some((x) => x.ativo !== false)) { alert('Pelo menos uma pessoa precisa ficar ativa.'); return false; }
+      gravarConfig({ usuarios: lista });
+    },
+  });
+}
+function secaoEscritorio() {
+  const e = escritorio();
+  return `<section class="cartao">
+    <div class="cab-cartao"><h2>Dados do escritório</h2><button type="button" class="btn btn-sec btn-pq" data-acao="editar-escritorio">Editar</button></div>
+    ${ficha([['Nome', e.nome], ['CNPJ / CPF', e.documento], ['Registro na OAB', e.registro], ['Endereço', [e.endereco, e.cidade && e.cidade + (e.uf ? '/' + e.uf : '')].filter(Boolean).join(' – ')], ['Telefone', e.telefone], ['E-mail', e.email], ['Valor da hora', e.valor_hora ? fmtMoeda(e.valor_hora) : '']]) || '<p class="vazio">Preencha para aparecer no cabeçalho dos recibos.</p>'}
+  </section>`;
+}
+function formEscritorio() {
+  abrirForm({
+    titulo: 'Dados do escritório', valores: escritorio(),
+    secoes: [{ legenda: 'Aparecem no cabeçalho dos recibos', campos: [
+      { n: 'nome', r: 'Nome', req: true, largo: true },
+      { n: 'documento', r: 'CNPJ ou CPF', attrs: 'inputmode="numeric" data-mascara="doc" maxlength="18"' },
+      { n: 'registro', r: 'Registro na OAB', attrs: 'placeholder="Ex.: OAB/DF 70.254"' },
+      { n: 'endereco', r: 'Endereço', largo: true },
+      { n: 'cidade', r: 'Cidade' },
+      { n: 'uf', r: 'Estado', t: 'select', op: UFS },
+      { n: 'telefone', r: 'Telefone / WhatsApp', attrs: 'inputmode="numeric" data-mascara="tel" maxlength="15"' },
+      { n: 'email', r: 'E-mail', t: 'email' },
+    ] }, { legenda: 'Controle de horas', campos: [
+      { n: 'valor_hora', r: 'Valor da hora (R$)', dica: '(opcional; usado ao gerar cobrança de horas)', t: 'number', attrs: 'min="0" step="0.01"' },
+    ] }],
+    aoSalvar: (d) => { d.valor_hora = d.valor_hora === '' ? '' : num(d.valor_hora); gravarConfig({ escritorio: d }); },
+  });
+}
+
+/* ---------- Controle de horas ---------- */
+const CHAVE_CRONO = 'somorovski-cronometro';
+function cronometro() { try { return JSON.parse(lerLocal(CHAVE_CRONO) || 'null'); } catch (e) { return null; } }
+const horaRegistro = (id) => db.horas.find((h) => h.id === id);
+function fmtDuracao(min) { min = Math.round(num(min)); return `${Math.floor(min / 60)}h${z2(min % 60)}`; }
+function fmtCrono(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return `${z2(Math.floor(s / 3600))}:${z2(Math.floor(s / 60) % 60)}:${z2(s % 60)}`; }
+/* Aceita "1:30", "1h30", "90min", "1,5" (horas) ou "45" (minutos, se terminar em min) */
+function lerDuracao(txt) {
+  const t = String(txt || '').trim().toLowerCase().replace(/\s/g, '');
+  let m;
+  if ((m = t.match(/^(\d+)[:h](\d{1,2})?m?(in)?$/))) return Number(m[1]) * 60 + Number(m[2] || 0);
+  if ((m = t.match(/^(\d+)m(in)?$/))) return Number(m[1]);
+  if ((m = t.match(/^(\d+(?:[.,]\d+)?)h?$/))) return Math.round(Number(m[1].replace(',', '.')) * 60);
+  return NaN;
+}
+const filtroHoras = { mes: '', usuario: '', cliente: '' };
+const camposContexto = () => [
+  { n: 'cliente_id', r: 'Cliente', t: 'select', vazio: 'Interno (sem cliente)', op: opcoesClientes() },
+  { n: 'processo_id', r: 'Processo', t: 'select', vazio: 'Sem processo', op: opcoesProcessos() },
+];
+function iniciarCronometro() {
+  if (cronometro()) { toast('Já existe um cronômetro rodando.'); return; }
+  abrirForm({
+    titulo: 'Iniciar cronômetro',
+    valores: {},
+    secoes: [{ campos: [...camposContexto(), { n: 'descricao', r: 'O que está fazendo', largo: true, attrs: 'maxlength="200" placeholder="Ex.: Elaboração da réplica"' }] }],
+    aoSalvar: (d) => { gravarLocal(CHAVE_CRONO, JSON.stringify({ ...d, inicio: Date.now(), usuario: usuarioAtual })); },
+  });
+}
+function pararCronometro() {
+  const c = cronometro(); if (!c) return;
+  const minutos = Math.max(1, Math.round((Date.now() - c.inicio) / 60000));
+  apagarLocal(CHAVE_CRONO);
+  formHoras(null, { cliente_id: c.cliente_id, processo_id: c.processo_id, descricao: c.descricao, usuario: c.usuario, data: isoLocal(new Date(c.inicio)), duracao: fmtDuracao(minutos) });
+}
+function formHoras(id, inicial = {}) {
+  const h = id ? horaRegistro(id) : null;
+  abrirForm({
+    titulo: h ? 'Editar horas' : 'Registrar horas',
+    valores: h ? { ...h, duracao: fmtDuracao(h.minutos), faturavel: h.faturavel !== false } : { data: hoje(), usuario: usuarioAtual, faturavel: true, ...inicial },
+    secoes: [{ campos: [
+      ...(h && h.faturado ? [{ n: 'x', t: 'nota', r: 'Estas horas já foram incluídas numa cobrança no financeiro.' }] : []),
+      { n: 'data', r: 'Data', t: 'date', req: true },
+      { n: 'duracao', r: 'Tempo', dica: '(ex.: 1:30, 45min, 2h ou 1,5)', req: true, attrs: 'maxlength="10"' },
+      { n: 'usuario', r: 'Quem trabalhou', t: 'select', vazio: false, op: usuarios().filter((u) => u.ativo !== false || (h && h.usuario === u.id)).map((u) => [u.id, u.nome]) },
+      ...camposContexto(),
+      { n: 'descricao', r: 'Atividade', req: true, largo: true, attrs: 'maxlength="300"' },
+      { n: 'faturavel', r: 'Pode ser cobrada do cliente', t: 'checkbox' },
+    ] }],
+    aoSalvar: (d) => {
+      delete d.x;
+      const minutos = lerDuracao(d.duracao);
+      if (!(minutos > 0) || minutos > 24 * 60) { alert('Tempo inválido. Use, por exemplo, 1:30 (uma hora e meia), 45min ou 2h.'); return false; }
+      const dados = { data: d.data, minutos, usuario: d.usuario, cliente_id: d.cliente_id || '', processo_id: d.processo_id || '', descricao: d.descricao, faturavel: d.faturavel === '1' };
+      if (h) tocar(Object.assign(h, dados)); else db.horas.push(tocar({ id: uid(), criado_em: agoraISO(), ...dados }));
+    },
+    excluir: h ? () => { if (!confirm('Excluir este registro de horas?')) return false; db.horas = db.horas.filter((x) => x.id !== h.id); anotarExclusao(h.id); } : null,
+  });
+}
+function formCobrarHoras(clienteId) {
+  const c = cliente(clienteId);
+  const pend = db.horas.filter((h) => h.cliente_id === clienteId && h.faturavel !== false && !h.faturado);
+  const minutos = pend.reduce((s, h) => s + num(h.minutos), 0);
+  const vh = escritorio().valor_hora;
+  abrirForm({
+    titulo: 'Cobrar horas de ' + (c ? c.nome : 'cliente'),
+    valores: { valor_hora: vh, vencimento: somaDias(hoje(), 10) },
+    secoes: [{ campos: [
+      { n: 'x', t: 'nota', r: `${pend.length} registro(s), total de ${fmtDuracao(minutos)} ainda não cobradas. Será criada uma receita no financeiro, e essas horas ficam marcadas como cobradas.` },
+      { n: 'valor_hora', r: 'Valor da hora (R$)', t: 'number', req: true, attrs: 'min="0" step="0.01"' },
+      { n: 'vencimento', r: 'Vencimento', t: 'date', req: true },
+    ] }],
+    aoSalvar: (d) => {
+      const valor = round2(minutos / 60 * num(d.valor_hora));
+      if (!(valor > 0)) { alert('Informe o valor da hora.'); return false; }
+      const l = novoLanc({ tipo: 'receita', categoria: 'Honorários por hora', descricao: `Horas trabalhadas (${fmtDuracao(minutos)} × ${fmtMoeda(d.valor_hora)})`, valor, vencimento: d.vencimento, cliente_id: clienteId });
+      db.lancamentos.push(l);
+      pend.forEach((h) => tocar(Object.assign(h, { faturado: l.id })));
+      if (!escritorio().valor_hora) gravarConfig({ escritorio: { ...escritorio(), valor_hora: num(d.valor_hora) } });
+    },
+  });
+}
+
+function vHoras() {
+  if (!filtroHoras.mes) filtroHoras.mes = mesDe(hoje());
+  const F = filtroHoras;
+  let lista = db.horas.filter((h) => (!F.mes || mesDe(h.data) === F.mes) && (!F.usuario || h.usuario === F.usuario) && (!F.cliente || h.cliente_id === F.cliente));
+  lista = lista.sort((a, b) => b.data.localeCompare(a.data));
+  const total = lista.reduce((s, h) => s + num(h.minutos), 0);
+  const fat = lista.filter((h) => h.faturavel !== false).reduce((s, h) => s + num(h.minutos), 0);
+  const porPessoa = usuarios().map((u) => [u.nome, lista.filter((h) => h.usuario === u.id).reduce((s, h) => s + num(h.minutos), 0)]).filter(([, m]) => m);
+  const grupos = new Map();
+  for (const h of lista) { const k = h.cliente_id || ''; grupos.set(k, (grupos.get(k) || 0) + num(h.minutos)); }
+  const pendentesCobranca = new Map();
+  for (const h of db.horas) if (h.cliente_id && h.faturavel !== false && !h.faturado) pendentesCobranca.set(h.cliente_id, (pendentesCobranca.get(h.cliente_id) || 0) + num(h.minutos));
+  const atual = mesDe(hoje());
+  const meses = Array.from({ length: 13 }, (_, i) => somaMeses(atual, -i));
+  const c = cronometro();
+  return `
+  <div class="cabecalho"><h1>Controle de horas</h1>
+    <div class="acoes">${c ? '' : '<button type="button" class="btn" data-acao="crono-iniciar">▶ Iniciar cronômetro</button>'}<button type="button" class="btn btn-sec" data-acao="nova-hora">+ Registrar horas</button></div>
+  </div>
+  ${c ? `<section class="cartao crono">
+    <span class="crono-tempo" data-crono>${fmtCrono(Date.now() - c.inicio)}</span>
+    <span class="crono-info"><strong>${esc(nomeUsuario(c.usuario))}</strong>${c.cliente_id && cliente(c.cliente_id) ? ' · ' + esc(cliente(c.cliente_id).nome) : ''}${c.descricao ? ' · ' + esc(c.descricao) : ''}<br><span class="li-sub">Desde ${new Date(c.inicio).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · o cronômetro continua contando mesmo se fechar o app</span></span>
+    <span class="acoes"><button type="button" class="btn" data-acao="crono-parar">■ Parar e registrar</button><button type="button" class="btn-link perigo" data-acao="crono-descartar">descartar</button></span>
+  </section>` : ''}
+  <div class="chips">
+    <select data-acao-horas="mes" aria-label="Mês"><option value="">Todos os meses</option>${meses.map((ym) => `<option value="${ym}" ${F.mes === ym ? 'selected' : ''}>${esc(fmtMes(ym))}</option>`).join('')}</select>
+    <select data-acao-horas="usuario" aria-label="Pessoa"><option value="">Todas as pessoas</option>${usuarios().map((u) => `<option value="${u.id}" ${F.usuario === u.id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>
+    <select data-acao-horas="cliente" aria-label="Cliente"><option value="">Todos os clientes</option>${opcoesClientes().map(([v, n]) => `<option value="${esc(v)}" ${F.cliente === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+  </div>
+  <div class="tiles">
+    <div class="tile"><span class="num">${fmtDuracao(total)}</span><span class="rot">no período</span></div>
+    <div class="tile"><span class="num">${fmtDuracao(fat)}</span><span class="rot">cobráveis</span></div>
+    ${porPessoa.map(([n, m]) => `<div class="tile"><span class="num">${fmtDuracao(m)}</span><span class="rot">${esc(n)}</span></div>`).join('')}
+  </div>
+  <div class="duas">
+    <section class="cartao"><h2>Registros</h2>
+      ${lista.length ? `<div class="lista-cartao">${lista.map((h) => {
+        const cl = h.cliente_id && cliente(h.cliente_id), p = h.processo_id && processo(h.processo_id);
+        return `<div class="lanc">
+          <button type="button" class="lanc-corpo" data-acao="editar-hora" data-id="${esc(h.id)}"><span class="li-titulo">${esc(h.descricao)}</span>
+          <span class="li-sub">${fmtDataSemana(h.data)} · ${esc(nomeUsuario(h.usuario))}${cl ? ' · ' + esc(cl.nome) : ' · interno'}${p ? ' · ' + esc(p.numero || '') : ''}</span></button>
+          <span class="lanc-dir"><span class="valor">${fmtDuracao(h.minutos)}</span><span class="li-sub">${h.faturado ? '<span class="selo selo-pago">Cobrada</span>' : h.faturavel === false ? '<span class="selo selo-encerrado">Não cobrável</span>' : cl ? '<span class="selo selo-pendente">A cobrar</span>' : ''}</span></span><span></span>
+        </div>`;
+      }).join('')}</div>` : '<p class="vazio">Nenhum registro no período.</p>'}
+    </section>
+    <section class="cartao"><h2>Por cliente</h2>
+      ${grupos.size ? `<table class="tabela compacta"><tbody>${[...grupos.entries()].sort((a, b) => b[1] - a[1]).map(([cid, m]) => `<tr><td>${cid && cliente(cid) ? `<a href="#/clientes/${esc(cid)}">${esc(cliente(cid).nome)}</a>` : 'Interno'}</td><td class="dir">${fmtDuracao(m)}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio">—</p>'}
+      ${pendentesCobranca.size ? `<h3 class="sub-h">Horas cobráveis ainda não cobradas</h3>
+        <div class="lista-cartao">${[...pendentesCobranca.entries()].map(([cid, m]) => `<div class="lanc"><span class="lanc-corpo"><span class="li-titulo">${esc((cliente(cid) || {}).nome || '')}</span><span class="li-sub">${fmtDuracao(m)}</span></span><span></span><button type="button" class="btn btn-sec btn-pq" data-acao="cobrar-horas" data-id="${esc(cid)}">Gerar cobrança</button></div>`).join('')}</div>` : ''}
+    </section>
+  </div>`;
+}
+
+/* ---------- Recibos ---------- */
+function extenso(valor) {
+  const U = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
+  const D = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+  const C = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
+  const ate999 = (n) => {
+    if (n === 100) return 'cem';
+    const partes = [], c = Math.floor(n / 100), r = n % 100;
+    if (c) partes.push(C[c]);
+    if (r) partes.push(r < 20 ? U[r] : D[Math.floor(r / 10)] + (r % 10 ? ' e ' + U[r % 10] : ''));
+    return partes.join(' e ');
+  };
+  const inteiro = (n) => {
+    if (n === 0) return 'zero';
+    const NOMES = [['', ''], ['mil', 'mil'], ['milhão', 'milhões'], ['bilhão', 'bilhões']];
+    const grupos = [];
+    for (let x = n; x > 0; x = Math.floor(x / 1000)) grupos.push(x % 1000);
+    const partes = [];
+    for (let i = grupos.length - 1; i >= 0; i--) {
+      const g = grupos[i];
+      if (!g) continue;
+      partes.push({ i, g, t: i === 1 && g === 1 ? 'mil' : ate999(g) + (i ? ' ' + NOMES[i][g > 1 ? 1 : 0] : '') });
+    }
+    return partes.map((p, k) => (k === 0 ? '' : p.i === 0 && (p.g < 100 || p.g % 100 === 0) ? ' e ' : ' ') + p.t).join('');
+  };
+  const reais = Math.floor(valor + 1e-9), cent = Math.round((valor - reais) * 100);
+  let s = '';
+  if (reais) s = inteiro(reais) + (reais === 1 ? ' real' : reais % 1000000 === 0 ? ' de reais' : ' reais');
+  if (cent) s += (s ? ' e ' : '') + inteiro(cent) + (cent === 1 ? ' centavo' : ' centavos');
+  return s || 'zero real';
+}
+function dataPorExtenso(iso) { const d = dataDe(iso); return `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`; }
+
+/* Numera o recibo na primeira vez que é gerado; depois, reimprime com o mesmo número. */
+function abrirRecibo(lancId, pagId) {
+  const l = lancamento(lancId);
+  if (!l) return;
+  const pag = pagamentosDe(l).find((p) => p.id === pagId);
+  if (!pag) return;
+  const jaTem = pagId === 'q' ? l.recibo_q : pag.recibo;
+  if (!jaTem) {
+    const ano = mesDe(pag.data).slice(0, 4);
+    const seq = { ...((db.config && db.config.recibos) || {}) };
+    seq[ano] = (seq[ano] || 0) + 1;
+    const numero = `${ano}/${String(seq[ano]).padStart(4, '0')}`;
+    if (pagId === 'q') l.recibo_q = numero; else pag.recibo = numero;
+    tocar(l);
+    gravarConfig({ recibos: seq });
+    salvar();
+  }
+  if (modalAberto()) fecharModal();
+  location.hash = `#/recibo/${encodeURIComponent(lancId)}/${encodeURIComponent(pagId)}`;
+}
+function vRecibo(lancId, pagId) {
+  const l = lancamento(lancId);
+  const pag = l && pagamentosDe(l).find((p) => p.id === pagId);
+  if (!l || !pag) return naoEncontrado('Recibo');
+  const numero = pagId === 'q' ? l.recibo_q : pag.recibo;
+  const e = escritorio(), c = l.cliente_id && cliente(l.cliente_id), p = l.processo_id && processo(l.processo_id);
+  const quem = usuarios().find((u) => u.id === (pag.por || usuarioAtual)) || usuarios().find((u) => u.id === usuarioAtual) || {};
+  const valor = num(pag.valor);
+  const restante = l.status !== 'pago' ? saldo(l) : 0;
+  const docCli = c && c.doc ? `, inscrit${c.tipo === 'PJ' ? 'a' : 'o(a)'} no ${c.tipo === 'PJ' ? 'CNPJ' : 'CPF'} sob o nº ${fmtDoc(c.doc)}` : '';
+  const faltam = [!e.documento && 'CNPJ/CPF do escritório', !e.cidade && 'cidade', !quem.nome_completo && 'nome completo de quem assina'].filter(Boolean);
+  return `
+  <div class="nao-imprimir">
+    <p class="migalha"><a href="#/financeiro">Financeiro</a> /</p>
+    <div class="cabecalho"><h1>Recibo nº ${esc(numero || '')}</h1>
+      <div class="acoes"><button type="button" class="btn" data-acao="imprimir">Imprimir ou salvar em PDF</button><button type="button" class="btn btn-sec" data-acao="editar-lanc" data-id="${esc(l.id)}">Abrir o lançamento</button></div></div>
+    ${faltam.length ? `<div class="faixa-google">Para o recibo ficar completo, preencha: ${esc(faltam.join(', '))}. <a href="#/dados">Ir para Dados →</a></div>` : ''}
+    <p class="dica">Na janela de impressão, escolha a impressora ou “Salvar como PDF”.</p>
+  </div>
+  <article class="recibo">
+    <header class="recibo-topo">
+      <div><div class="recibo-marca">${esc(e.nome)}</div>
+      <div class="recibo-dados">${esc([e.registro, e.documento ? (soDigitos(e.documento).length === 14 ? 'CNPJ ' : 'CPF ') + fmtDoc(e.documento) : ''].filter(Boolean).join(' · '))}<br>${esc([e.endereco, e.cidade && e.cidade + (e.uf ? '/' + e.uf : '')].filter(Boolean).join(' – '))}<br>${esc([e.telefone && fmtTel(e.telefone), e.email].filter(Boolean).join(' · '))}</div></div>
+    </header>
+    <div class="recibo-titulo"><span>RECIBO</span><span>Nº ${esc(numero || '')}</span><span class="recibo-valor">${fmtMoeda(valor)}</span></div>
+    <p class="recibo-texto">Recebi de <strong>${esc(c ? c.nome : '__________________________')}</strong>${esc(docCli)}, a importância de <strong>${fmtMoeda(valor)}</strong> (${esc(extenso(valor))}), referente a <strong>${esc(l.descricao)}</strong>${p && p.numero && !l.descricao.includes(p.numero) ? `, no processo nº ${esc(p.numero)}` : ''}${restante > 0 ? `, como pagamento parcial, restando o saldo de ${fmtMoeda(restante)}` : ''}.</p>
+    <p class="recibo-texto">Pagamento realizado em ${fmtData(pag.data)}${pag.forma ? `, por ${esc(pag.forma.toLowerCase())}` : ''}.</p>
+    <p class="recibo-texto">Para maior clareza, firmo o presente recibo, dando plena quitação do valor acima.</p>
+    <p class="recibo-data">${esc(e.cidade || '______________')}, ${esc(dataPorExtenso(pag.data))}.</p>
+    <div class="recibo-assinatura"><span class="linha"></span><strong>${esc(quem.nome_completo || quem.nome || e.nome)}</strong>${quem.oab ? `<span>OAB ${esc(quem.oab)}</span>` : ''}<span>${esc(e.nome)}</span></div>
+  </article>`;
+}
+
 /* ---------- Agenda ---------- */
 const agenda = { visao: 'semana', ref: hoje(), resp: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -1629,7 +1950,7 @@ function vAgenda() {
     <button type="button" class="btn btn-sec btn-pq" data-acao="agenda-nav" data-valor="1" aria-label="Próximo">›</button>
     <span class="periodo">${esc(rotuloPeriodo(ini, fim))}</span>
     <span class="chips" style="margin:0 0 0 auto">${chip('semana', 'Semana')}${chip('mes', 'Mês')}
-      <select data-acao-agenda="resp" aria-label="Prazos de"><option value="">Prazos de todos</option>${USUARIOS.map((u) => `<option value="${u.id}" ${agenda.resp === u.id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>
+      <select data-acao-agenda="resp" aria-label="Prazos de"><option value="">Prazos de todos</option>${usuariosAtivos().map((u) => `<option value="${u.id}" ${agenda.resp === u.id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>
     </span>
   </div>
   ${agenda.visao === 'mes' ? `<div class="mes-cab">${DIAS.map((d) => `<span>${d}</span>`).join('')}</div>` : ''}
@@ -1739,7 +2060,7 @@ const camposProcesso = () => [
     { n: 'area', r: 'Área', t: 'select', op: AREAS },
     { n: 'acao', r: 'Tipo de ação', largo: true, attrs: 'maxlength="150"' },
     { n: 'status', r: 'Situação', t: 'select', op: Object.entries(STATUS_PROC), padrao: 'ativo', vazio: false },
-    { n: 'responsavel', r: 'Responsável', t: 'select', op: USUARIOS.map((u) => [u.id, u.nome]), padrao: usuarioAtual },
+    { n: 'responsavel', r: 'Responsável', t: 'select', op: usuariosAtivos().map((u) => [u.id, u.nome]), padrao: usuarioAtual },
   ] },
   { legenda: 'Juízo e partes', campos: [
     { n: 'tribunal', r: 'Tribunal', attrs: 'maxlength="40" placeholder="TJDFT, TRF1, TRT-10…"' },
@@ -1759,7 +2080,7 @@ const camposPrazo = () => [
     { n: 'tipo', r: 'Tipo', t: 'select', op: TIPOS_PRAZO, padrao: 'Prazo processual', vazio: false },
     { n: 'data', r: 'Data', t: 'date', req: true },
     { n: 'hora', r: 'Horário', t: 'time' },
-    { n: 'responsavel', r: 'Responsável', t: 'select', op: USUARIOS.map((u) => [u.id, u.nome]), padrao: usuarioAtual },
+    { n: 'responsavel', r: 'Responsável', t: 'select', op: usuariosAtivos().map((u) => [u.id, u.nome]), padrao: usuarioAtual },
     { n: 'processo_id', r: 'Processo', t: 'select', largo: true, vazio: 'Sem processo vinculado', op: db.processos.slice().sort((a, b) => rotuloProcesso(a).localeCompare(rotuloProcesso(b), 'pt-BR')).map((p) => [p.id, rotuloProcesso(p)]) },
     { n: 'status', r: 'Situação', t: 'select', op: [['pendente', 'Pendente'], ['cumprido', 'Cumprido']], padrao: 'pendente', vazio: false },
     { n: 'observacoes', r: 'Observações', t: 'textarea', largo: true },
@@ -1889,7 +2210,7 @@ function formLancamento(id, tipoNovo, clienteId) {
   if (rec) avisos.push(`Lançamento de uma ${R ? 'mensalidade' : 'despesa fixa'} (“${rec.descricao}”). Alterar aqui muda só este mês; para mudar todos os meses seguintes ou encerrar, use a aba “Mensalidades e fixas”.`);
   if (l && l.reembolso_de) avisos.push('Reembolso gerado a partir de uma despesa do cliente.');
   const pags = (l && l.pagamentos) || [];
-  const htmlPags = pags.length ? `<div class="pagamentos"><strong>Pagamentos registrados</strong><ul>${pags.map((p) => `<li>${fmtData(p.data)} · <strong>${fmtMoeda(p.valor)}</strong>${p.forma ? ' · ' + esc(p.forma) : ''}${p.por ? ' · ' + esc(nomeUsuario(p.por)) : ''} <button type="button" class="btn-link perigo" data-acao="excluir-pagamento" data-lanc="${esc(l.id)}" data-id="${esc(p.id)}">excluir</button></li>`).join('')}</ul>
+  const htmlPags = pags.length ? `<div class="pagamentos"><strong>Pagamentos registrados</strong><ul>${pags.map((p) => `<li>${fmtData(p.data)} · <strong>${fmtMoeda(p.valor)}</strong>${p.forma ? ' · ' + esc(p.forma) : ''}${p.por ? ' · ' + esc(nomeUsuario(p.por)) : ''}${R ? ` · <button type="button" class="btn-link" data-acao="recibo" data-lanc="${esc(l.id)}" data-id="${esc(p.id)}">recibo${p.recibo ? ' nº ' + esc(p.recibo) : ''}</button>` : ''} · <button type="button" class="btn-link perigo" data-acao="excluir-pagamento" data-lanc="${esc(l.id)}" data-id="${esc(p.id)}">excluir</button></li>`).join('')}</ul>
     <span class="dica">Total ${R ? 'recebido' : 'pago'}: ${fmtMoeda(valorPago(l))}${saldo(l) ? ` · falta ${fmtMoeda(saldo(l))}` : ' · quitado'}${saldo(l) ? ` · <button type="button" class="btn-link" data-acao="quitar" data-id="${esc(l.id)}">registrar outro pagamento</button>` : ''}</span></div>` : '';
   abrirForm({
     titulo: l ? (R ? 'Editar receita' : 'Editar despesa') : (R ? 'Nova receita' : 'Nova despesa'),
@@ -1898,6 +2219,7 @@ function formLancamento(id, tipoNovo, clienteId) {
       { campos: [
         ...avisos.map((a) => ({ n: 'x', r: a, t: 'nota' })),
         ...(htmlPags ? [{ n: 'x', t: 'html', html: htmlPags }] : []),
+        ...(l && R && l.status === 'pago' && !pags.length ? [{ n: 'x', t: 'html', html: `<div class="pagamentos">Recebido em ${fmtData(l.pago_em || l.vencimento)}. <button type="button" class="btn-link" data-acao="recibo" data-lanc="${esc(l.id)}" data-id="q">Emitir recibo${l.recibo_q ? ' nº ' + esc(l.recibo_q) : ''}</button></div>` }] : []),
         { n: 'descricao', r: 'Descrição', req: true, largo: true, attrs: 'maxlength="150"' },
         { n: 'categoria', r: 'Categoria', t: 'select', req: true, op: R ? CAT_RECEITA : CAT_DESPESA },
         { n: 'valor', r: 'Valor (R$)', t: 'number', attrs: `min="0" step="0.01"${l && l.status === 'aguardando' ? '' : ' required'}` },
@@ -2046,9 +2368,9 @@ function formRecorrencia(id) {
 /* ================= Navegação ================= */
 const MENU = [
   ['', 'Painel'], ['prazos', 'Prazos'], ['clientes', 'Clientes'], ['processos', 'Processos'],
-  ['agenda', 'Agenda'], ['financeiro', 'Financeiro'], ['dados', 'Dados'],
+  ['agenda', 'Agenda'], ['financeiro', 'Financeiro'], ['horas', 'Horas'], ['dados', 'Dados'],
 ];
-function rotaAtual() { const [sec = '', id] = location.hash.replace(/^#\/?/, '').split('/'); return { sec, id: id ? decodeURIComponent(id) : '' }; }
+function rotaAtual() { const [sec = '', id, extra] = location.hash.replace(/^#\/?/, '').split('/'); return { sec, id: id ? decodeURIComponent(id) : '', extra: extra ? decodeURIComponent(extra) : '' }; }
 
 function definirStatus(texto) {
   if (texto) statusSync = texto;
@@ -2071,6 +2393,7 @@ function renderSeguro() {
 
 function render() {
   renderPendente = false;
+  preencherUsuarios();
   definirStatus();
   const conectado = modo === 'pasta' || modo === 'demo';
   $('.menu').hidden = !conectado;
@@ -2078,21 +2401,26 @@ function render() {
     $('#app').innerHTML = modo === 'permissao' ? vPermissao() : modo === 'sem-suporte' ? vSemSuporte() : modo === 'inicio' ? vInicio() : '<p class="vazio">Carregando…</p>';
     return;
   }
-  const { sec, id } = rotaAtual();
-  $('#menu').innerHTML = MENU.map(([r, nome, breve]) => `<a href="#/${r}" class="${r === sec ? 'ativo' : ''} ${breve ? 'breve' : ''}">${nome}${breve ? '<small>em breve</small>' : ''}</a>`).join('');
+  const { sec, id, extra } = rotaAtual();
+  const crono = cronometro();
+  $('#menu').innerHTML = MENU.map(([r, nome, breve]) => `<a href="#/${r}" class="${r === sec ? 'ativo' : ''} ${breve ? 'breve' : ''}">${nome}${breve ? '<small>em breve</small>' : ''}${r === 'horas' && crono ? ' <span class="crono-menu" data-crono>' + fmtCrono(Date.now() - crono.inicio) + '</span>' : ''}</a>`).join('');
   const telas = {
     '': vPainel, prazos: vPrazos, dados: vDados,
     clientes: () => (id ? vCliente(id) : vClientes()),
     processos: () => (id ? vProcesso(id) : vProcessos()),
     agenda: vAgenda,
     financeiro: () => vFinanceiro(id),
+    horas: vHoras,
+    recibo: () => vRecibo(id, extra),
   };
   $('#app').innerHTML = (telas[sec] || vPainel)();
   document.title = (MENU.find(([r]) => r === sec) || [, 'Painel'])[1] + ' · Somorovski Advocacia';
 }
 
 function preencherUsuarios() {
-  $('#usuario').innerHTML = USUARIOS.map((u) => `<option value="${u.id}" ${u.id === usuarioAtual ? 'selected' : ''}>${esc(u.nome)}</option>`).join('');
+  const ativos = usuariosAtivos();
+  if (!ativos.some((u) => u.id === usuarioAtual) && ativos.length) { usuarioAtual = ativos[0].id; gravarLocal('somorovski-usuario', usuarioAtual); }
+  $('#usuario').innerHTML = ativos.map((u) => `<option value="${u.id}" ${u.id === usuarioAtual ? 'selected' : ''}>${esc(u.nome)}</option>`).join('');
 }
 
 let toastTimer;
@@ -2138,6 +2466,17 @@ document.addEventListener('click', (e) => {
       formPagamento(id);
       break;
     case 'excluir-pagamento': excluirPagamento(b.dataset.lanc, id); break;
+    case 'recibo': abrirRecibo(b.dataset.lanc, id); break;
+    case 'imprimir': window.print(); break;
+    case 'novo-usuario': formUsuario(); break;
+    case 'editar-usuario': formUsuario(id); break;
+    case 'editar-escritorio': formEscritorio(); break;
+    case 'crono-iniciar': iniciarCronometro(); break;
+    case 'crono-parar': pararCronometro(); render(); break;
+    case 'crono-descartar': if (confirm('Descartar o tempo do cronômetro sem registrar?')) { apagarLocal(CHAVE_CRONO); render(); } break;
+    case 'nova-hora': formHoras(null, { cliente_id: b.dataset.cliente || '', processo_id: b.dataset.processo || '' }); break;
+    case 'editar-hora': formHoras(id); break;
+    case 'cobrar-horas': formCobrarHoras(id); break;
     case 'fin-mes': {
       const n = Number(b.dataset.valor);
       fin.mes = n === 0 ? mesDe(hoje()) : somaMeses(fin.mes || mesDe(hoje()), n);
@@ -2231,6 +2570,7 @@ document.addEventListener('change', (e) => {
   if (t.dataset.filtro) { filtros[t.dataset.filtro] = t.value; render(); return; }
   if (t.dataset.acaoAgenda === 'resp') { agenda.resp = t.value; render(); return; }
   if (t.dataset.acaoFin === 'mesFiltro') { fin.mesFiltro = t.value; render(); return; }
+  if (t.dataset.acaoHoras) { filtroHoras[t.dataset.acaoHoras] = t.value; render(); return; }
   if (t.dataset.acaoArquivo === 'importar' && t.files[0]) {
     const leitor = new FileReader();
     leitor.onload = () => {
@@ -2271,6 +2611,10 @@ document.addEventListener('focusout', () => setTimeout(() => { if (renderPendent
 window.addEventListener('focus', verificarMudancas);
 document.addEventListener('visibilitychange', verificarMudancas);
 setInterval(verificarMudancas, 15000);
+setInterval(() => {
+  const c = cronometro();
+  document.querySelectorAll('[data-crono]').forEach((el) => { el.textContent = c ? fmtCrono(Date.now() - c.inicio) : ''; });
+}, 1000);
 setInterval(() => { if (!document.hidden) sincronizarGoogle(); }, 3 * 60000);
 if (G.email) carregarGIS().catch(() => {});
 
