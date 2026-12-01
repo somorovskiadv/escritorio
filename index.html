@@ -233,6 +233,10 @@ dialog::backdrop { background: rgba(46,42,45,.45); }
 .valor.receita { color: var(--ok); }
 .lanc .li-sub .selo { margin-left: 4px; }
 .selo-pago { background: var(--ok-fundo); color: var(--ok); }
+.selo-parcial { background: var(--malva-claro); color: var(--malva-escuro); }
+.li-sub.parcial { display: block; color: var(--malva-escuro); }
+.pagamentos { background: var(--malva-claro); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: .9rem; }
+.pagamentos ul { margin: 6px 0; padding-left: 1.2em; }
 .selo-pendente { background: var(--info-fundo); color: var(--info); }
 .selo-atrasado { background: var(--erro-fundo); color: var(--erro); }
 .alerta { display: block; padding: 12px 16px; border-radius: 8px; font-weight: 600; text-decoration: none; margin-bottom: 12px; }
@@ -966,7 +970,7 @@ function vPainel() {
   const nHoje = pend.filter((p) => diasAte(p.data) === 0).length;
   const nSemana = pend.filter((p) => { const n = diasAte(p.data); return n > 0 && n <= 7; }).length;
   const nAtivos = db.processos.filter((p) => p.status === 'ativo' || p.status === 'aguardando').length;
-  const valorAtraso = soma(db.lancamentos.filter((l) => l.tipo === 'receita' && situacao(l) === 'atrasado'));
+  const valorAtraso = somaSaldo(db.lancamentos.filter((l) => l.tipo === 'receita' && situacao(l) === 'atrasado'));
   const proximos = pend.filter((p) => diasAte(p.data) <= 7);
   const andamentos = db.processos.flatMap((p) => (p.andamentos || []).map((a) => ({ ...a, proc: p })))
     .sort((a, b) => b.data.localeCompare(a.data)).slice(0, 6);
@@ -1268,10 +1272,23 @@ function situacao(l) {
   if (l.status === 'aguardando' || !l.vencimento) return 'aguardando';
   return l.vencimento < hoje() ? 'atrasado' : 'pendente';
 }
+/* Pagamentos de um lançamento. Lançamentos antigos, quitados antes de existir
+   o pagamento parcial, contam como um único pagamento na data de quitação. */
+function pagamentosDe(l) {
+  if (l.pagamentos && l.pagamentos.length) return l.pagamentos;
+  if (l.status === 'pago') return [{ id: 'q', data: l.pago_em || l.vencimento, valor: num(l.valor), forma: l.forma || '' }];
+  return [];
+}
+const valorPago = (l) => round2(pagamentosDe(l).reduce((s, p) => s + num(p.valor), 0));
+const saldo = (l) => (l.status === 'pago' ? 0 : Math.max(0, round2(num(l.valor) - valorPago(l))));
+const ehParcial = (l) => l.status !== 'pago' && valorPago(l) > 0;
+const somaSaldo = (lista) => round2(lista.reduce((s, l) => s + saldo(l), 0));
+/* Quanto entrou (ou saiu) num mês, pela data de cada pagamento. */
+const pagoNoMes = (l, ym) => round2(pagamentosDe(l).filter((p) => mesDe(p.data) === ym).reduce((s, p) => s + num(p.valor), 0));
 function seloSit(l) {
   const s = situacao(l);
   const r = { pago: l.tipo === 'receita' ? 'Recebido' : 'Pago', pendente: 'A vencer', atrasado: 'Em atraso', aguardando: 'Aguarda resultado' }[s];
-  return `<span class="selo selo-${s}">${r}</span>`;
+  return `${ehParcial(l) ? '<span class="selo selo-parcial">Parcial</span>' : ''}<span class="selo selo-${s}">${r}</span>`;
 }
 
 /* Lança as mensalidades e despesas fixas até o horizonte. O número de cada
@@ -1301,9 +1318,10 @@ function linhaLanc(l, { mostrarCliente = true } = {}) {
   const quando = sit === 'pago' ? `${l.tipo === 'receita' ? 'Recebido' : 'Pago'} em ${fmtData(l.pago_em || l.vencimento)}${l.forma ? ' · ' + esc(l.forma) : ''}`
     : sit === 'aguardando' ? 'Sem data' : `Vence ${fmtData(l.vencimento)}`;
   const valor = l.valor !== '' && l.valor != null ? fmtMoeda(l.valor) : 'a apurar';
+  const parcial = ehParcial(l) ? `<span class="li-sub parcial">${l.tipo === 'receita' ? 'Recebido' : 'Pago'} ${fmtMoeda(valorPago(l))} · falta <strong>${fmtMoeda(saldo(l))}</strong></span>` : '';
   return `<div class="lanc ${sit}">
     <button type="button" class="lanc-corpo" data-acao="editar-lanc" data-id="${esc(l.id)}"><span class="li-titulo">${esc(l.descricao)}</span><span class="li-sub">${esc(sub)}</span></button>
-    <span class="lanc-dir"><span class="valor ${l.tipo}">${l.tipo === 'despesa' ? '− ' : ''}${valor}</span><span class="li-sub">${quando} ${seloSit(l)}</span></span>
+    <span class="lanc-dir"><span class="valor ${l.tipo}">${l.tipo === 'despesa' ? '− ' : ''}${valor}</span>${parcial}<span class="li-sub">${quando} ${seloSit(l)}</span></span>
     ${sit === 'pendente' || sit === 'atrasado' ? `<button type="button" class="btn btn-sec btn-pq" data-acao="quitar" data-id="${esc(l.id)}">${l.tipo === 'receita' ? 'Recebido' : 'Pago'}</button>` : '<span></span>'}
   </div>`;
 }
@@ -1320,14 +1338,14 @@ function atrasosPorCliente() {
     if (!grupos.has(k)) grupos.set(k, []);
     grupos.get(k).push(l);
   }
-  return [...grupos.entries()].map(([cid, itens]) => ({ cliente: cliente(cid), itens: itens.sort(ordVenc), total: soma(itens), dias: -diasAte(itens.sort(ordVenc)[0].vencimento) }))
+  return [...grupos.entries()].map(([cid, itens]) => ({ cliente: cliente(cid), itens: itens.sort(ordVenc), total: somaSaldo(itens), dias: -diasAte(itens.sort(ordVenc)[0].vencimento) }))
     .sort((a, b) => b.total - a.total);
 }
 function msgCobranca(c, itens) {
   const primeiro = c && c.tipo !== 'PJ' ? c.nome.split(' ')[0] : '';
   return `Olá${primeiro ? ', ' + primeiro : ''}! Tudo bem? Passando para lembrar que consta em aberto:\n` +
-    itens.map((l) => `• ${l.descricao} – venc. ${fmtData(l.vencimento)} – ${fmtMoeda(l.valor)}`).join('\n') +
-    `\nTotal: ${fmtMoeda(soma(itens))}.\nSe já tiver feito o pagamento, por favor desconsidere e me envie o comprovante. Qualquer dúvida, estou à disposição.\n${nomeUsuario(usuarioAtual)} – Somorovski Advocacia`;
+    itens.map((l) => `• ${l.descricao} – venc. ${fmtData(l.vencimento)} – ${ehParcial(l) ? `restam ${fmtMoeda(saldo(l))} (de ${fmtMoeda(l.valor)}, já pago ${fmtMoeda(valorPago(l))})` : fmtMoeda(l.valor)}`).join('\n') +
+    `\nTotal: ${fmtMoeda(somaSaldo(itens))}.\nSe já tiver feito o pagamento, por favor desconsidere e me envie o comprovante. Qualquer dúvida, estou à disposição.\n${nomeUsuario(usuarioAtual)} – Somorovski Advocacia`;
 }
 
 const ABAS_FIN = [['', 'Resumo do mês'], ['receber', 'A receber'], ['pagar', 'A pagar'], ['atrasos', 'Em atraso'], ['recorrentes', 'Mensalidades e fixas']];
@@ -1346,19 +1364,22 @@ function vFinanceiro(aba) {
 function finResumo() {
   const m = fin.mes, H = hoje();
   const L = db.lancamentos;
-  const pagosNoMes = (tipo) => L.filter((l) => l.tipo === tipo && l.status === 'pago' && mesDe(l.pago_em || l.vencimento) === m);
+  const entrouNoMes = (tipo) => round2(L.filter((l) => l.tipo === tipo).reduce((s, l) => s + pagoNoMes(l, m), 0));
   const abertosNoMes = (tipo) => L.filter((l) => l.tipo === tipo && l.status !== 'pago' && l.status !== 'aguardando' && mesDe(l.vencimento) === m);
-  const recebido = soma(pagosNoMes('receita')), pago = soma(pagosNoMes('despesa'));
-  const aReceber = soma(abertosNoMes('receita')), aPagar = soma(abertosNoMes('despesa'));
-  const atrasado = soma(L.filter((l) => l.tipo === 'receita' && situacao(l) === 'atrasado'));
-  const despAtrasadas = soma(L.filter((l) => l.tipo === 'despesa' && situacao(l) === 'atrasado'));
+  const recebido = entrouNoMes('receita'), pago = entrouNoMes('despesa');
+  const aReceber = somaSaldo(abertosNoMes('receita')), aPagar = somaSaldo(abertosNoMes('despesa'));
+  const atrasado = somaSaldo(L.filter((l) => l.tipo === 'receita' && situacao(l) === 'atrasado'));
+  const despAtrasadas = somaSaldo(L.filter((l) => l.tipo === 'despesa' && situacao(l) === 'atrasado'));
   const tile = (valor, rot, cls = '', href = '') => `<${href ? `a href="${href}"` : 'div'} class="tile tile-moeda ${cls}"><span class="num">${fmtMoeda(valor)}</span><span class="rot">${rot}</span></${href ? 'a' : 'div'}>`;
 
   const porCategoria = (tipo, cats) => {
+    // Previsto: o que vence no mês. Realizado: o que de fato entrou/saiu no mês (inclui pagamentos parciais).
     const linhas = cats.map((cat) => {
-      const doMes = L.filter((l) => l.tipo === tipo && l.categoria === cat && l.status !== 'aguardando' && mesDe(l.status === 'pago' ? l.pago_em || l.vencimento : l.vencimento) === m);
-      return [cat, soma(doMes), soma(doMes.filter((l) => l.status === 'pago'))];
-    }).filter(([, prev]) => prev);
+      const daCat = L.filter((l) => l.tipo === tipo && l.categoria === cat);
+      const previsto = soma(daCat.filter((l) => l.status !== 'aguardando' && mesDe(l.vencimento) === m));
+      const realizado = round2(daCat.reduce((s, l) => s + pagoNoMes(l, m), 0));
+      return [cat, previsto, realizado];
+    }).filter(([, p, r]) => p || r);
     const tot = linhas.reduce((s, [, p]) => s + p, 0);
     if (!linhas.length) return '<p class="vazio">Nada neste mês.</p>';
     return `<table class="tabela compacta"><thead><tr><th>Categoria</th><th class="dir">Previsto</th><th class="dir">${tipo === 'receita' ? 'Recebido' : 'Pago'}</th></tr></thead><tbody>
@@ -1369,12 +1390,12 @@ function finResumo() {
   // Previsão dos próximos 6 meses (o que ainda falta receber e pagar)
   const atual = mesDe(H);
   const proximos = Array.from({ length: 6 }, (_, i) => somaMeses(atual, i)).map((ym) => {
-    const rec = soma(L.filter((l) => l.tipo === 'receita' && l.status !== 'pago' && l.status !== 'aguardando' && mesDe(l.vencimento) === ym));
-    const des = soma(L.filter((l) => l.tipo === 'despesa' && l.status !== 'pago' && l.status !== 'aguardando' && mesDe(l.vencimento) === ym));
+    const rec = somaSaldo(L.filter((l) => l.tipo === 'receita' && l.status !== 'pago' && l.status !== 'aguardando' && mesDe(l.vencimento) === ym));
+    const des = somaSaldo(L.filter((l) => l.tipo === 'despesa' && l.status !== 'pago' && l.status !== 'aguardando' && mesDe(l.vencimento) === ym));
     return [ym, rec, des];
   });
-  const doMes = L.filter((l) => l.status !== 'aguardando' && (mesDe(l.status === 'pago' ? l.pago_em || l.vencimento : l.vencimento) === m))
-    .sort((a, b) => (a.status === 'pago' ? a.pago_em || a.vencimento : a.vencimento).localeCompare(b.status === 'pago' ? b.pago_em || b.vencimento : b.vencimento));
+  const dataRef = (l) => (l.status !== 'aguardando' && mesDe(l.vencimento) === m ? l.vencimento : (pagamentosDe(l).find((p) => mesDe(p.data) === m) || {}).data || '');
+  const doMes = L.filter((l) => dataRef(l)).sort((a, b) => dataRef(a).localeCompare(dataRef(b)));
 
   return `
   <div class="agenda-barra">
@@ -1415,7 +1436,7 @@ function filtrarLancs(tipo) {
   let lista = db.lancamentos.filter((l) => l.tipo === tipo);
   if (fin.status === 'abertos') lista = lista.filter((l) => l.status !== 'pago');
   else if (fin.status === 'pagos') lista = lista.filter((l) => l.status === 'pago');
-  if (fin.mesFiltro) lista = lista.filter((l) => mesDe(l.status === 'pago' ? l.pago_em || l.vencimento : l.vencimento) === fin.mesFiltro);
+  if (fin.mesFiltro) lista = lista.filter((l) => mesDe(l.vencimento) === fin.mesFiltro || pagoNoMes(l, fin.mesFiltro) > 0);
   if (fin.status === 'abertos' && !fin.mesFiltro) lista = lista.filter((l) => situacao(l) !== 'pendente' || mesDe(l.vencimento) <= somaMeses(mesDe(hoje()), HORIZONTE_MESES));
   if (q) lista = lista.filter((l) => { const c = cliente(l.cliente_id); return [l.descricao, l.categoria, c && c.nome].some((v) => normal(v).includes(q)); });
   lista.sort(ordVenc);
@@ -1434,7 +1455,7 @@ function finLista(tipo) {
     <select data-acao-fin="mesFiltro" aria-label="Mês"><option value="">Todos os meses</option>${meses.map((ym) => `<option value="${ym}" ${fin.mesFiltro === ym ? 'selected' : ''}>${esc(fmtMes(ym))}</option>`).join('')}</select>
   </div>
   <div class="busca"><input type="search" data-busca="finBusca" data-tipo="${tipo}" placeholder="Buscar por cliente, descrição ou categoria" value="${esc(fin.busca)}" aria-label="Buscar lançamentos"></div>
-  ${abertos.length ? `<p class="dica">Em aberto nesta lista: <strong>${fmtMoeda(soma(abertos))}</strong>${fin.status === 'abertos' && !fin.mesFiltro ? ` (mostrando até ${esc(fmtMes(somaMeses(atual, HORIZONTE_MESES)))})` : ''}</p>` : ''}
+  ${abertos.length ? `<p class="dica">Em aberto nesta lista: <strong>${fmtMoeda(somaSaldo(abertos))}</strong>${fin.status === 'abertos' && !fin.mesFiltro ? ` (mostrando até ${esc(fmtMes(somaMeses(atual, HORIZONTE_MESES)))})` : ''}</p>` : ''}
   <div id="lista">${listaLancHTML(lista)}</div>`;
 }
 
@@ -1482,10 +1503,10 @@ function finCliente(c) {
   const abertos = ls.filter((l) => l.status !== 'pago').sort(ordVenc);
   const atrasados = abertos.filter((l) => situacao(l) === 'atrasado');
   const recs = db.recorrencias.filter((r) => r.cliente_id === c.id && r.tipo === 'receita' && (!r.fim || r.fim >= mesDe(hoje())));
-  const recebido = soma(ls.filter((l) => l.status === 'pago'));
+  const recebido = round2(ls.reduce((s, l) => s + valorPago(l), 0));
   return `<section class="cartao">
     <div class="cab-cartao"><h2>Financeiro</h2><button type="button" class="btn btn-pq" data-acao="novo-honorario" data-cliente="${esc(c.id)}">+ Honorários</button></div>
-    <p class="li-sub">Já recebido: <strong>${fmtMoeda(recebido)}</strong> · Em aberto: <strong>${fmtMoeda(soma(abertos))}</strong>${atrasados.length ? ` · <span class="perigo"><strong>${fmtMoeda(soma(atrasados))} em atraso</strong></span>` : ''}${recs.length ? ` · Mensalidade: ${recs.map((r) => fmtMoeda(r.valor)).join(' + ')}` : ''}</p>
+    <p class="li-sub">Já recebido: <strong>${fmtMoeda(recebido)}</strong> · Em aberto: <strong>${fmtMoeda(somaSaldo(abertos))}</strong>${atrasados.length ? ` · <span class="perigo"><strong>${fmtMoeda(somaSaldo(atrasados))} em atraso</strong></span>` : ''}${recs.length ? ` · Mensalidade: ${recs.map((r) => fmtMoeda(r.valor)).join(' + ')}` : ''}</p>
     ${abertos.length ? listaLancHTML(abertos.slice(0, 8), { mostrarCliente: false }) : '<p class="vazio">Nada em aberto.</p>'}
     ${abertos.length > 8 ? `<p><a href="#/financeiro/receber" data-acao="fin-buscar" data-texto="${esc(c.nome)}">Ver todos os ${abertos.length} lançamentos em aberto →</a></p>` : ''}
   </section>`;
@@ -1635,6 +1656,7 @@ function campoHTML(c, v) {
   const se = c.se ? ` data-se="${esc(c.se)}"` : '';
   if (c.t === 'checkbox') return `<label class="caixa largo"${se}><input type="checkbox" name="${c.n}" value="1"${val ? ' checked' : ''}> <span>${esc(c.r)}</span></label>`;
   if (c.t === 'nota') return `<p class="dica largo"${se}>${esc(c.r)}</p>`;
+  if (c.t === 'html') return `<div class="largo"${se}>${c.html}</div>`; // conteúdo montado pelo próprio app, já escapado
   if (c.t === 'select') ctrl = `<select name="${c.n}"${req}>${opcoesHTML(c.op, val, c.vazio)}</select>`;
   else if (c.t === 'textarea') ctrl = `<textarea name="${c.n}" rows="${c.rows || 3}"${req} maxlength="5000">${esc(val)}</textarea>`;
   else ctrl = `<input name="${c.n}" type="${c.t || 'text'}" value="${esc(val)}"${req} ${c.attrs || ''}>`;
@@ -1866,12 +1888,16 @@ function formLancamento(id, tipoNovo, clienteId) {
   if (l && l.parcela) avisos.push(`Parcela ${l.parcela} de uma série.`);
   if (rec) avisos.push(`Lançamento de uma ${R ? 'mensalidade' : 'despesa fixa'} (“${rec.descricao}”). Alterar aqui muda só este mês; para mudar todos os meses seguintes ou encerrar, use a aba “Mensalidades e fixas”.`);
   if (l && l.reembolso_de) avisos.push('Reembolso gerado a partir de uma despesa do cliente.');
+  const pags = (l && l.pagamentos) || [];
+  const htmlPags = pags.length ? `<div class="pagamentos"><strong>Pagamentos registrados</strong><ul>${pags.map((p) => `<li>${fmtData(p.data)} · <strong>${fmtMoeda(p.valor)}</strong>${p.forma ? ' · ' + esc(p.forma) : ''}${p.por ? ' · ' + esc(nomeUsuario(p.por)) : ''} <button type="button" class="btn-link perigo" data-acao="excluir-pagamento" data-lanc="${esc(l.id)}" data-id="${esc(p.id)}">excluir</button></li>`).join('')}</ul>
+    <span class="dica">Total ${R ? 'recebido' : 'pago'}: ${fmtMoeda(valorPago(l))}${saldo(l) ? ` · falta ${fmtMoeda(saldo(l))}` : ' · quitado'}${saldo(l) ? ` · <button type="button" class="btn-link" data-acao="quitar" data-id="${esc(l.id)}">registrar outro pagamento</button>` : ''}</span></div>` : '';
   abrirForm({
     titulo: l ? (R ? 'Editar receita' : 'Editar despesa') : (R ? 'Nova receita' : 'Nova despesa'),
     valores: l ? { ...l, valor: l.valor === '' ? '' : l.valor } : { cliente_id: clienteId || '', vencimento: hoje(), status: 'pendente', repetir: 'nao', parcelas: 2, venc_reembolso: somaDias(hoje(), 15) },
     secoes: [
       { campos: [
         ...avisos.map((a) => ({ n: 'x', r: a, t: 'nota' })),
+        ...(htmlPags ? [{ n: 'x', t: 'html', html: htmlPags }] : []),
         { n: 'descricao', r: 'Descrição', req: true, largo: true, attrs: 'maxlength="150"' },
         { n: 'categoria', r: 'Categoria', t: 'select', req: true, op: R ? CAT_RECEITA : CAT_DESPESA },
         { n: 'valor', r: 'Valor (R$)', t: 'number', attrs: `min="0" step="0.01"${l && l.status === 'aguardando' ? '' : ' required'}` },
@@ -1900,7 +1926,22 @@ function formLancamento(id, tipoNovo, clienteId) {
       if (d.status === 'pago') d.pago_em = d.pago_em || d.vencimento || hoje(); else { d.pago_em = ''; d.forma = ''; }
       if (d.status === 'aguardando') d.vencimento = '';
       if (d.reembolsavel && !d.cliente_id) { alert('Para o reembolso, escolha o cliente.'); return false; }
-      if (l) { tocar(Object.assign(l, d)); return; }
+      if (l) {
+        const temPags = l.pagamentos && l.pagamentos.length;
+        if (d.status === 'pago' && l.status !== 'pago' && temPags) {
+          const valorNovo = d.valor === '' ? 0 : d.valor, falta = round2(valorNovo - valorPago(l));
+          if (falta > 0) l.pagamentos = [...l.pagamentos, { id: uid(), data: d.pago_em, valor: falta, forma: d.forma || '', por: usuarioAtual }];
+        }
+        if (d.status !== 'pago' && l.status === 'pago' && temPags) {
+          if (!confirm('Voltar para “em aberto” apaga os pagamentos registrados neste lançamento. Continuar?')) return false;
+          l.pagamentos = [];
+        }
+        tocar(Object.assign(l, d));
+        if (l.status === 'pendente' && l.pagamentos && l.pagamentos.length && valorPago(l) >= num(l.valor) - 0.005) {
+          Object.assign(l, { status: 'pago', pago_em: l.pagamentos[l.pagamentos.length - 1].data });
+        }
+        return;
+      }
       const { repetir, parcelas, fim, reembolsavel, venc_reembolso: vr, ...dados } = d;
       dados.tipo = tipo;
       const criados = [];
@@ -1926,6 +1967,42 @@ function formLancamento(id, tipoNovo, clienteId) {
       db.lancamentos = db.lancamentos.filter((x) => x.id !== l.id); anotarExclusao(l.id);
     } : null,
   });
+}
+
+/* Registrar um pagamento (total ou parcial) de um lançamento. */
+function formPagamento(id) {
+  const l = lancamento(id);
+  if (!l) return;
+  const R = l.tipo === 'receita', falta = saldo(l);
+  const c = l.cliente_id && cliente(l.cliente_id);
+  const ultimaForma = (pagamentosDe(l).slice(-1)[0] || {}).forma || l.forma || '';
+  abrirForm({
+    titulo: R ? 'Registrar recebimento' : 'Registrar pagamento',
+    valores: { valor: falta, data: hoje(), forma: ultimaForma },
+    secoes: [{ campos: [
+      { n: 'x', t: 'nota', r: `${l.descricao}${c ? ' · ' + c.nome : ''}: valor ${fmtMoeda(l.valor)}${ehParcial(l) ? `, já ${R ? 'recebido' : 'pago'} ${fmtMoeda(valorPago(l))}` : ''}. Falta ${fmtMoeda(falta)}.` },
+      { n: 'valor', r: R ? 'Valor recebido agora (R$)' : 'Valor pago agora (R$)', dica: '(se for menor que o que falta, fica como pagamento parcial)', t: 'number', req: true, attrs: 'min="0.01" step="0.01"' },
+      { n: 'data', r: 'Data', t: 'date', req: true },
+      { n: 'forma', r: 'Forma de pagamento', t: 'select', op: FORMAS },
+    ] }],
+    aoSalvar: (d) => {
+      const v = round2(num(d.valor));
+      if (v <= 0) { alert('Informe o valor.'); return false; }
+      if (v > falta + 0.005 && !confirm(`O valor informado (${fmtMoeda(v)}) é maior do que o que falta (${fmtMoeda(falta)}). Registrar mesmo assim?`)) return false;
+      l.pagamentos = [...(l.pagamentos || []), { id: uid(), data: d.data, valor: v, forma: d.forma || '', por: usuarioAtual }];
+      if (valorPago(l) >= num(l.valor) - 0.005) Object.assign(l, { status: 'pago', pago_em: d.data, forma: d.forma || '' });
+      tocar(l);
+      setTimeout(() => toast(l.status === 'pago' ? `${R ? 'Recebido' : 'Pago'}: ${fmtMoeda(v)}. Quitado.` : `Pagamento parcial de ${fmtMoeda(v)} registrado. Falta ${fmtMoeda(saldo(l))}.`), 50);
+    },
+  });
+}
+function excluirPagamento(lancId, pagId) {
+  const l = lancamento(lancId);
+  if (!l || !confirm('Excluir este pagamento registrado?')) return;
+  l.pagamentos = (l.pagamentos || []).filter((p) => p.id !== pagId);
+  if (l.status === 'pago' && valorPago(l) < num(l.valor) - 0.005) Object.assign(l, { status: 'pendente', pago_em: '' });
+  tocar(l); salvar();
+  fecharModal(); render(); formLancamento(l.id);
 }
 
 function formRecorrencia(id) {
@@ -2056,13 +2133,11 @@ document.addEventListener('click', (e) => {
     case 'novo-lanc': formLancamento(null, b.dataset.tipo, b.dataset.cliente); break;
     case 'editar-lanc': formLancamento(id); break;
     case 'editar-rec': formRecorrencia(id); break;
-    case 'quitar': {
-      const l = lancamento(id); if (!l) break;
-      tocar(Object.assign(l, { status: 'pago', pago_em: hoje() }));
-      salvar(); render();
-      toast(`${l.tipo === 'receita' ? 'Recebido' : 'Pago'} hoje: ${fmtMoeda(l.valor)}. Para mudar a data ou a forma, clique no lançamento.`);
+    case 'quitar':
+      if (modalAberto()) fecharModal();
+      formPagamento(id);
       break;
-    }
+    case 'excluir-pagamento': excluirPagamento(b.dataset.lanc, id); break;
     case 'fin-mes': {
       const n = Number(b.dataset.valor);
       fin.mes = n === 0 ? mesDe(hoje()) : somaMeses(fin.mes || mesDe(hoje()), n);
