@@ -6,6 +6,9 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#b39da9">
 <title>Escritório · Somorovski Advocacia</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap">
@@ -65,6 +68,13 @@ h2 { font-size: 1.4rem; margin: 0 0 .6em; }
 .menu a.breve { opacity: .6; }
 .menu a.breve small { font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; margin-left: 4px; }
 .faixa-demo { background: var(--atencao-fundo); color: var(--atencao); font-size: .85rem; text-align: center; padding: 6px 16px; }
+.faixa-demo .btn-link { color: inherit; font-size: inherit; padding: 0 0 0 6px; }
+.faixa-erro { background: var(--erro-fundo); color: var(--erro); font-weight: 600; }
+.faixa-pasta { background: var(--malva-claro); color: var(--suave); font-size: .8rem; text-align: center; padding: 4px 16px; }
+.boas-vindas { max-width: 680px; margin: 10px auto; }
+.passos { padding-left: 1.3em; margin: 0 0 12px; }
+.passos li { margin-bottom: 8px; }
+code { font-family: Consolas, "Courier New", monospace; font-size: .9em; background: var(--malva-claro); padding: 1px 5px; border-radius: 4px; }
 
 .conteudo { max-width: 1100px; width: 100%; margin: 0 auto; padding: 20px 16px 40px; flex: 1; }
 .rodape { text-align: center; color: var(--suave); font-size: .85rem; padding: 20px 16px; border-top: 1px solid var(--borda); }
@@ -230,7 +240,7 @@ dialog::backdrop { background: rgba(46,42,45,.45); }
   </div>
   <nav class="menu"><div class="menu-in" id="menu"></div></nav>
 </header>
-<div class="faixa-demo">Versão de demonstração · dados fictícios, salvos só neste navegador. A ligação com o OneDrive vem na próxima etapa.</div>
+<div id="faixa" role="status" hidden></div>
 <main class="conteudo" id="app"></main>
 <footer class="rodape">
   <p>Somorovski Advocacia · Gestão interna do escritório</p>
@@ -310,19 +320,213 @@ const ordNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
 const normal = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /* ================= Armazenamento =================
-   Nesta etapa os dados ficam no navegador. Na próxima, esta camada
-   passa a ler e gravar o arquivo de dados na pasta do OneDrive. */
+   Modo "pasta": os dados ficam no arquivo escritorio-dados.json, dentro de uma
+   pasta do OneDrive sincronizada no computador (Edge ou Chrome). O OneDrive
+   leva o arquivo para os outros computadores do escritório.
+   Para duas pessoas poderem usar ao mesmo tempo, cada registro guarda a hora
+   da última alteração e as exclusões ficam anotadas; antes de gravar, o app lê
+   o arquivo e mescla o que a outra pessoa mudou.
+   Modo "demo": dados fictícios guardados só no navegador. */
 const CHAVE = 'somorovski-escritorio-v1';
+const ARQUIVO = 'escritorio-dados.json';
+const PASTA_COPIAS = 'copias-de-seguranca';
+const COPIAS_GUARDADAS = 30;
 const memoria = {};
 function lerLocal(k) { try { return localStorage.getItem(k); } catch (e) { return memoria[k] ?? null; } }
 function gravarLocal(k, v) { try { localStorage.setItem(k, v); } catch (e) { memoria[k] = v; } }
+function apagarLocal(k) { try { localStorage.removeItem(k); } catch (e) { delete memoria[k]; } }
 
-let db;
-function carregar() {
-  try { const s = lerLocal(CHAVE); if (s) { db = JSON.parse(s); return; } } catch (e) { /* dados inválidos: recomeça com o exemplo */ }
-  db = exemplo(); salvar();
+const suportaPasta = typeof window.showDirectoryPicker === 'function';
+let modo = 'carregando';   // carregando | inicio | permissao | sem-suporte | pasta | demo
+let pasta = null;          // pasta escolhida (FileSystemDirectoryHandle)
+let ultimaMod = 0;         // data de modificação do arquivo na última leitura ou gravação
+let statusSync = '';
+let erroSync = '';
+
+function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], excluidos: {} }; }
+let db = vazio();
+const agoraISO = () => new Date().toISOString();
+function tocar(r) { r.alterado_em = agoraISO(); return r; }
+function anotarExclusao(id) { (db.excluidos = db.excluidos || {})[id] = agoraISO(); }
+function normalizarDb(d) {
+  if (!d || !Array.isArray(d.clientes) || !Array.isArray(d.processos) || !Array.isArray(d.prazos)) throw new Error('formato inválido');
+  d.excluidos = d.excluidos || {};
+  return d;
 }
-function salvar() { db.atualizado_em = new Date().toISOString(); gravarLocal(CHAVE, JSON.stringify(db)); }
+
+/* Junta duas versões dos dados: em cada registro vale a alteração mais recente;
+   andamentos de um mesmo processo são somados; exclusões anotadas são respeitadas.
+   Em caso de empate, vale "b" (a versão deste computador). */
+function mesclar(a, b) {
+  const exc = { ...(a.excluidos || {}) };
+  for (const [k, v] of Object.entries(b.excluidos || {})) if (!exc[k] || v > exc[k]) exc[k] = v;
+  const vivo = (r) => !exc[r.id] || (r.alterado_em || '') > exc[r.id];
+  const col = (nome) => {
+    const m = new Map();
+    for (const r of [...(a[nome] || []), ...(b[nome] || [])]) {
+      const x = m.get(r.id);
+      if (!x || (r.alterado_em || '') >= (x.alterado_em || '')) m.set(r.id, r);
+    }
+    return [...m.values()].filter(vivo);
+  };
+  const processos = col('processos').map((p) => {
+    const m = new Map();
+    for (const d of [a, b]) {
+      const v = (d.processos || []).find((x) => x.id === p.id);
+      for (const an of (v && v.andamentos) || []) m.set(an.id, an);
+    }
+    return { ...p, andamentos: [...m.values()].filter((an) => !exc[an.id]) };
+  });
+  return {
+    versao: 1, criado_em: a.criado_em || b.criado_em,
+    clientes: col('clientes'), processos, prazos: col('prazos'), excluidos: exc,
+    atualizado_em: [a.atualizado_em || '', b.atualizado_em || ''].sort().pop(),
+  };
+}
+const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos]);
+
+/* Guarda a pasta escolhida no navegador, para não precisar escolher de novo. */
+function guardaPasta(op, valor) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('somorovski-escritorio', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => {
+      const s = r.result.transaction('kv', op === 'ler' ? 'readonly' : 'readwrite').objectStore('kv');
+      const q = op === 'ler' ? s.get('pasta') : op === 'apagar' ? s.delete('pasta') : s.put(valor, 'pasta');
+      q.onsuccess = () => res(q.result);
+      q.onerror = () => rej(q.error);
+    };
+  });
+}
+
+async function lerDisco() {
+  let fh;
+  try { fh = await pasta.getFileHandle(ARQUIVO); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; }
+  const f = await fh.getFile();
+  return { dados: normalizarDb(JSON.parse(await f.text())), mod: f.lastModified };
+}
+async function gravarArquivo(dir, nome, texto) {
+  const fh = await dir.getFileHandle(nome, { create: true });
+  const w = await fh.createWritable();
+  await w.write(texto);
+  await w.close();
+  return (await fh.getFile()).lastModified;
+}
+
+/* Se os dois salvarem no mesmo instante, o OneDrive cria uma cópia em conflito
+   (ex.: "escritorio-dados-NOTEBOOK.json"). O app junta essa cópia e a apaga. */
+async function absorverConflitos() {
+  const achados = [];
+  for await (const [nome, h] of pasta.entries()) {
+    if (h.kind === 'file' && nome !== ARQUIVO && /^escritorio-dados.*\.json$/i.test(nome)) achados.push([nome, h]);
+  }
+  for (const [nome, h] of achados) {
+    try {
+      const d = normalizarDb(JSON.parse(await (await h.getFile()).text()));
+      db = mesclar(d, db);
+      await pasta.removeEntry(nome);
+    } catch (e) { console.warn('Cópia em conflito não aproveitada:', nome, e); }
+  }
+  return achados.length > 0;
+}
+
+let copiaDoDia = '';
+async function copiaDiaria() {
+  const dia = hoje();
+  if (copiaDoDia === dia) return;
+  const dir = await pasta.getDirectoryHandle(PASTA_COPIAS, { create: true });
+  const nome = `dados-${dia}.json`;
+  try { await dir.getFileHandle(nome); } catch (e) { await gravarArquivo(dir, nome, JSON.stringify(db)); }
+  const nomes = [];
+  for await (const [n, h] of dir.entries()) if (h.kind === 'file' && /^dados-\d{4}-\d{2}-\d{2}\.json$/.test(n)) nomes.push(n);
+  for (const n of nomes.sort().reverse().slice(COPIAS_GUARDADAS)) await dir.removeEntry(n).catch(() => {});
+  copiaDoDia = dia;
+}
+
+let fila = Promise.resolve();
+function salvar(opcoes = {}) {
+  db.atualizado_em = agoraISO();
+  if (modo === 'demo') { gravarLocal(CHAVE, JSON.stringify(db)); return; }
+  if (modo !== 'pasta') return;
+  definirStatus('Salvando…');
+  fila = fila.then(() => sincronizar(opcoes)).catch(falhaSync);
+}
+async function sincronizar({ substituir = false } = {}) {
+  const antes = assinatura(db);
+  await copiaDiaria();
+  if (!substituir) {
+    await absorverConflitos();
+    const disco = await lerDisco();
+    if (disco) db = mesclar(disco.dados, db);
+  }
+  ultimaMod = await gravarArquivo(pasta, ARQUIVO, JSON.stringify(db));
+  erroSync = '';
+  definirStatus('Salvo às ' + horaAgora());
+  if (assinatura(db) !== antes) renderSeguro();
+}
+function falhaSync(e) {
+  console.error(e);
+  erroSync = e && e.name === 'NotAllowedError'
+    ? 'O navegador perdeu a permissão para gravar na pasta. Recarregue a página e clique em “Abrir a pasta”.'
+    : 'Não foi possível salvar na pasta agora. O app vai tentar de novo; se persistir, confira se o OneDrive está funcionando.';
+  definirStatus('');
+}
+const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/* A cada 15 segundos (e ao voltar para a janela), confere se o arquivo mudou
+   — por exemplo, porque o Dr. Pacheco salvou algo e o OneDrive trouxe. */
+function verificarMudancas() {
+  if (modo !== 'pasta' || document.hidden) return;
+  fila = fila.then(async () => {
+    if (await absorverConflitos()) { await sincronizar(); return; }
+    let fh;
+    try { fh = await pasta.getFileHandle(ARQUIVO); } catch (e) { return; }
+    const f = await fh.getFile();
+    if (f.lastModified === ultimaMod) return;
+    const disco = normalizarDb(JSON.parse(await f.text()));
+    const antes = assinatura(db);
+    db = mesclar(disco, db);
+    ultimaMod = f.lastModified;
+    erroSync = '';
+    if (assinatura(db) !== antes) { definirStatus('Atualizado às ' + horaAgora()); renderSeguro(); }
+  }).catch((e) => console.warn('Verificação adiada:', e));
+}
+
+async function abrirPasta(h) {
+  pasta = h;
+  const disco = await lerDisco();
+  if (disco) { db = disco.dados; ultimaMod = disco.mod; }
+  else {
+    if (!confirm(`A pasta “${h.name}” ainda não tem os dados do escritório.\n\nComeçar um cadastro novo (vazio) nesta pasta?`)) { pasta = null; return false; }
+    db = vazio(); db.criado_em = agoraISO();
+    ultimaMod = await gravarArquivo(pasta, ARQUIVO, JSON.stringify(db));
+  }
+  modo = 'pasta';
+  apagarLocal('somorovski-modo');
+  await guardaPasta('gravar', h);
+  if (await absorverConflitos()) await sincronizar();
+  await copiaDiaria();
+  definirStatus('Dados carregados às ' + horaAgora());
+  return true;
+}
+async function escolherPasta() {
+  let h;
+  try { h = await window.showDirectoryPicker({ id: 'somorovski-escritorio', mode: 'readwrite' }); } catch (e) { if (e.name !== 'AbortError') alert('Não foi possível abrir a pasta: ' + e.message); return; }
+  try { if (await abrirPasta(h)) { location.hash = '#/'; render(); } } catch (e) { alert('Não foi possível ler os dados desta pasta: ' + e.message); }
+}
+async function reabrirPasta() {
+  try {
+    if ((await pasta.requestPermission({ mode: 'readwrite' })) !== 'granted') return;
+    if (await abrirPasta(pasta)) render();
+  } catch (e) { alert('Não foi possível abrir a pasta: ' + e.message); }
+}
+function carregarDemo() {
+  modo = 'demo';
+  gravarLocal('somorovski-modo', 'demo');
+  try { const s = lerLocal(CHAVE); db = s ? normalizarDb(JSON.parse(s)) : exemplo(); } catch (e) { db = exemplo(); }
+  gravarLocal(CHAVE, JSON.stringify(db));
+}
 
 let usuarioAtual = lerLocal('somorovski-usuario') || 'flavia';
 
@@ -359,7 +563,7 @@ function exemplo() {
     { id: 'z7', processo_id: '', titulo: 'Pagar anuidade da OAB', tipo: 'Administrativo', data: d(20), hora: '', responsavel: 'flavia', status: 'pendente', observacoes: '' },
     { id: 'z8', processo_id: 'p1', titulo: 'Emenda à inicial', tipo: 'Prazo processual', data: d(-60), hora: '', responsavel: 'flavia', status: 'cumprido', observacoes: '' },
   ];
-  return { versao: 1, criado_em: agora, clientes, processos, prazos };
+  return { versao: 1, criado_em: agora, clientes, processos, prazos, excluidos: {} };
 }
 
 /* ================= Consultas ================= */
@@ -617,26 +821,77 @@ function vProcesso(id) {
 
 function vDados() {
   const atual = db.atualizado_em ? new Date(db.atualizado_em).toLocaleString('pt-BR') : '—';
+  const resumo = `<p class="dica">Última alteração: ${esc(atual)} · ${db.clientes.length} clientes · ${db.processos.length} processos · ${db.prazos.length} prazos</p>`;
+  const onde = modo === 'pasta'
+    ? `<section class="cartao">
+        <h2>Onde estão os dados</h2>
+        <p>Na pasta <strong>${esc(pasta.name)}</strong>, no arquivo <code>${ARQUIVO}</code>. O OneDrive sincroniza essa pasta com a nuvem e com os outros computadores do escritório.</p>
+        <p>Todo dia em que o app é aberto, ele guarda uma cópia automática na subpasta <code>${PASTA_COPIAS}</code> (as últimas ${COPIAS_GUARDADAS} ficam guardadas).</p>
+        ${resumo}
+        <div class="acoes"><button type="button" class="btn btn-sec btn-pq" data-acao="escolher-pasta">Trocar de pasta</button><button type="button" class="btn-link" data-acao="desconectar">Desconectar este computador</button></div>
+      </section>`
+    : `<section class="cartao">
+        <h2>Onde estão os dados agora</h2>
+        <p>Você está na <strong>demonstração</strong>: os dados são fictícios e ficam só neste navegador.</p>
+        ${resumo}
+        ${suportaPasta ? '<button type="button" class="btn" data-acao="escolher-pasta">Usar a pasta do escritório no OneDrive</button>' : ''}
+      </section>`;
   return `
   <h1>Dados e cópias de segurança</h1>
+  ${onde}
   <section class="cartao">
-    <h2>Onde estão os dados agora</h2>
-    <p>Nesta versão de demonstração, os dados ficam guardados <strong>apenas neste navegador</strong>. Na próxima etapa, eles passam a ficar num arquivo dentro da pasta do escritório no OneDrive, compartilhada entre a Dra. Flavia e o Dr. Pacheco.</p>
-    <p class="dica">Última alteração: ${esc(atual)} · ${db.clientes.length} clientes · ${db.processos.length} processos · ${db.prazos.length} prazos</p>
-  </section>
-  <section class="cartao">
-    <h2>Cópia de segurança</h2>
-    <p>Baixe um arquivo com todos os dados, ou restaure a partir de um arquivo baixado antes.</p>
+    <h2>Cópia de segurança manual</h2>
+    <p>Baixe um arquivo com todos os dados, ou restaure a partir de uma cópia (inclusive as cópias automáticas da subpasta <code>${PASTA_COPIAS}</code>).</p>
     <div class="acoes">
       <button type="button" class="btn" data-acao="exportar">Baixar cópia (.json)</button>
-      <label class="btn btn-sec" style="margin:0">Restaurar de um arquivo<input type="file" accept=".json,application/json" data-acao-arquivo="importar" hidden></label>
+      <label class="btn btn-sec" style="margin:0">Restaurar de uma cópia<input type="file" accept=".json,application/json" data-acao-arquivo="importar" hidden></label>
     </div>
   </section>
-  <section class="cartao zona-perigo">
+  ${modo === 'demo' ? `<section class="cartao zona-perigo">
     <h2>Recomeçar a demonstração</h2>
     <p class="dica">Apaga tudo o que foi digitado neste navegador e volta aos dados de exemplo.</p>
     <button type="button" class="btn btn-perigo btn-pq" data-acao="restaurar-exemplo">Voltar aos dados de exemplo</button>
-  </section>`;
+  </section>` : ''}`;
+}
+
+function vInicio() {
+  return `
+  <div class="boas-vindas">
+    <h1>Gestão do escritório</h1>
+    <p class="sub">Para começar, escolha a pasta do OneDrive onde ficam os dados do escritório.</p>
+    <section class="cartao">
+      <h2>Como fazer</h2>
+      <ol class="passos">
+        <li>Clique no botão abaixo. Vai abrir a janela do Windows para escolher uma pasta.</li>
+        <li>Vá até <strong>OneDrive → Advocacia → Sistema do Escritório</strong> e clique em <strong>Selecionar pasta</strong>. (Se a pasta ainda não existir, crie-a na própria janela.)</li>
+        <li>O navegador vai perguntar se o site pode editar os arquivos dessa pasta. Clique em <strong>Editar arquivos</strong> (ou “Permitir”).</li>
+      </ol>
+      <p class="dica">Escolha uma pasta só para o app — não a pasta inteira do OneDrive. Na primeira vez, o app cria nela o arquivo de dados.</p>
+      <div class="acoes"><button type="button" class="btn" data-acao="escolher-pasta">Escolher a pasta do escritório</button><button type="button" class="btn btn-sec" data-acao="usar-demo">Ver a demonstração</button></div>
+    </section>
+  </div>`;
+}
+function vPermissao() {
+  return `
+  <div class="boas-vindas">
+    <h1>Gestão do escritório</h1>
+    <section class="cartao">
+      <p>Por segurança, o navegador pede uma confirmação para o app voltar a usar a pasta <strong>${esc(pasta ? pasta.name : '')}</strong>.</p>
+      <div class="acoes"><button type="button" class="btn" data-acao="reabrir-pasta">Abrir a pasta ${esc(pasta ? pasta.name : '')}</button><button type="button" class="btn-link" data-acao="escolher-pasta">Escolher outra pasta</button></div>
+      <p class="dica">Dica: ao confirmar, marque “Permitir sempre” (quando o navegador oferecer) para não precisar fazer isso toda vez.</p>
+    </section>
+  </div>`;
+}
+function vSemSuporte() {
+  return `
+  <div class="boas-vindas">
+    <h1>Gestão do escritório</h1>
+    <section class="cartao">
+      <h2>Abra no computador, pelo Edge ou pelo Chrome</h2>
+      <p>O app guarda os dados numa pasta do OneDrive do computador, e só o <strong>Microsoft Edge</strong> ou o <strong>Google Chrome</strong>, no computador, conseguem gravar nessa pasta. Celulares e outros navegadores (Safari, Firefox) não têm esse recurso.</p>
+      <button type="button" class="btn btn-sec" data-acao="usar-demo">Ver a demonstração neste aparelho</button>
+    </section>
+  </div>`;
 }
 
 function vEmBreve(nome, etapa, texto) {
@@ -673,7 +928,7 @@ function abrirForm({ titulo, secoes, valores = {}, aoSalvar, excluir }) {
   const primeiro = $('#modal-corpo input, #modal-corpo select, #modal-corpo textarea');
   if (primeiro) primeiro.focus();
 }
-function fecharModal() { const m = $('#modal'); if (m.close) m.close(); else m.removeAttribute('open'); aoEnviarModal = null; }
+function fecharModal() { const m = $('#modal'); if (m.close) m.close(); else m.removeAttribute('open'); aoEnviarModal = null; if (renderPendente) render(); }
 
 $('#modal-form').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -751,8 +1006,8 @@ function formCliente(id) {
   abrirForm({
     titulo: c ? 'Editar cliente' : 'Novo cliente', secoes: camposCliente(), valores: c || {},
     aoSalvar: (d) => {
-      if (c) Object.assign(c, d);
-      else { const novo = { id: uid(), criado_em: new Date().toISOString(), ...d }; db.clientes.push(novo); setTimeout(() => { location.hash = '#/clientes/' + novo.id; }); }
+      if (c) tocar(Object.assign(c, d));
+      else { const novo = tocar({ id: uid(), criado_em: agoraISO(), criado_por: usuarioAtual, ...d }); db.clientes.push(novo); setTimeout(() => { location.hash = '#/clientes/' + novo.id; }); }
     },
   });
 }
@@ -762,8 +1017,8 @@ function formProcesso(id, clienteId) {
   abrirForm({
     titulo: p ? 'Editar processo' : 'Novo processo', secoes: camposProcesso(), valores: p || { cliente_id: clienteId || '' },
     aoSalvar: (d) => {
-      if (p) Object.assign(p, d);
-      else { const novo = { id: uid(), criado_em: new Date().toISOString(), andamentos: [], ...d }; db.processos.push(novo); setTimeout(() => { location.hash = '#/processos/' + novo.id; }); }
+      if (p) tocar(Object.assign(p, d));
+      else { const novo = tocar({ id: uid(), criado_em: agoraISO(), criado_por: usuarioAtual, andamentos: [], ...d }); db.processos.push(novo); setTimeout(() => { location.hash = '#/processos/' + novo.id; }); }
     },
   });
 }
@@ -771,8 +1026,8 @@ function formPrazo(id, processoId) {
   const z = id ? prazo(id) : null;
   abrirForm({
     titulo: z ? 'Editar prazo' : 'Novo prazo ou compromisso', secoes: camposPrazo(), valores: z || { processo_id: processoId || '', data: hoje() },
-    aoSalvar: (d) => { if (z) Object.assign(z, d); else db.prazos.push({ id: uid(), criado_em: new Date().toISOString(), ...d }); },
-    excluir: z ? () => { if (!confirm('Excluir este prazo definitivamente?')) return false; db.prazos = db.prazos.filter((x) => x.id !== z.id); } : null,
+    aoSalvar: (d) => { if (z) tocar(Object.assign(z, d)); else db.prazos.push(tocar({ id: uid(), criado_em: agoraISO(), criado_por: usuarioAtual, ...d })); },
+    excluir: z ? () => { if (!confirm('Excluir este prazo definitivamente?')) return false; db.prazos = db.prazos.filter((x) => x.id !== z.id); anotarExclusao(z.id); } : null,
   });
 }
 
@@ -783,7 +1038,34 @@ const MENU = [
 ];
 function rotaAtual() { const [sec = '', id] = location.hash.replace(/^#\/?/, '').split('/'); return { sec, id: id ? decodeURIComponent(id) : '' }; }
 
+function definirStatus(texto) {
+  if (texto) statusSync = texto;
+  const f = $('#faixa');
+  if (modo === 'demo') { f.className = 'faixa-demo'; f.innerHTML = 'Demonstração · dados fictícios, salvos só neste navegador.' + (suportaPasta ? ' <button type="button" class="btn-link" data-acao="escolher-pasta">Usar a pasta do OneDrive</button>' : ''); f.hidden = false; }
+  else if (modo === 'pasta') {
+    f.className = erroSync ? 'faixa-demo faixa-erro' : 'faixa-pasta';
+    f.textContent = erroSync || `Dados na pasta “${pasta.name}” do OneDrive · ${statusSync}`;
+    f.hidden = false;
+  } else f.hidden = true;
+}
+
+let renderPendente = false;
+function modalAberto() { return $('#modal').hasAttribute('open'); }
+function renderSeguro() {
+  const ativo = document.activeElement;
+  if (modalAberto() || (ativo && ativo.matches('input, textarea, select') && ativo.closest('#app') && ativo.value)) { renderPendente = true; return; }
+  render();
+}
+
 function render() {
+  renderPendente = false;
+  definirStatus();
+  const conectado = modo === 'pasta' || modo === 'demo';
+  $('.menu').hidden = !conectado;
+  if (!conectado) {
+    $('#app').innerHTML = modo === 'permissao' ? vPermissao() : modo === 'sem-suporte' ? vSemSuporte() : modo === 'inicio' ? vInicio() : '<p class="vazio">Carregando…</p>';
+    return;
+  }
   const { sec, id } = rotaAtual();
   $('#menu').innerHTML = MENU.map(([r, nome, breve]) => `<a href="#/${r}" class="${r === sec ? 'ativo' : ''} ${breve ? 'breve' : ''}">${nome}${breve ? '<small>em breve</small>' : ''}</a>`).join('');
   const telas = {
@@ -810,6 +1092,14 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   const { acao, id } = b.dataset;
   switch (acao) {
+    case 'escolher-pasta': escolherPasta(); break;
+    case 'reabrir-pasta': reabrirPasta(); break;
+    case 'usar-demo': carregarDemo(); location.hash = '#/'; render(); break;
+    case 'desconectar':
+      if (!confirm('Desconectar este computador da pasta? Os dados continuam na pasta do OneDrive; para voltar, basta escolher a pasta de novo.')) break;
+      guardaPasta('apagar').catch(() => {});
+      pasta = null; db = vazio(); modo = 'inicio'; location.hash = '#/'; render();
+      break;
     case 'fechar-modal': fecharModal(); break;
     case 'excluir-modal':
       if (aoEnviarModal && aoEnviarModal.excluir && aoEnviarModal.excluir() !== false) { salvar(); fecharModal(); render(); toast('Excluído.'); }
@@ -823,21 +1113,24 @@ document.addEventListener('click', (e) => {
     case 'alternar-prazo': {
       const z = prazo(id); if (!z) break;
       z.status = z.status === 'cumprido' ? 'pendente' : 'cumprido';
-      z.cumprido_em = z.status === 'cumprido' ? new Date().toISOString() : '';
+      z.cumprido_em = z.status === 'cumprido' ? agoraISO() : '';
       z.cumprido_por = z.status === 'cumprido' ? usuarioAtual : '';
+      tocar(z);
       salvar(); render(); toast(z.status === 'cumprido' ? 'Marcado como cumprido.' : 'Voltou para pendente.');
       break;
     }
     case 'excluir-cliente': {
       const c = cliente(id); if (!c) break;
       if (!confirm(`Excluir o cliente “${c.nome}” definitivamente?`)) break;
-      db.clientes = db.clientes.filter((x) => x.id !== id); salvar(); location.hash = '#/clientes'; toast('Cliente excluído.');
+      db.clientes = db.clientes.filter((x) => x.id !== id); anotarExclusao(id); salvar(); location.hash = '#/clientes'; toast('Cliente excluído.');
       break;
     }
     case 'excluir-processo': {
       const p = processo(id); if (!p) break;
       if (!confirm(`Excluir o processo ${p.numero || 'sem número'}, com seus prazos e andamentos? Isso não pode ser desfeito.`)) break;
       db.processos = db.processos.filter((x) => x.id !== id);
+      anotarExclusao(id);
+      db.prazos.filter((z) => z.processo_id === id).forEach((z) => anotarExclusao(z.id));
       db.prazos = db.prazos.filter((z) => z.processo_id !== id);
       salvar(); location.hash = '#/processos'; toast('Processo excluído.');
       break;
@@ -845,7 +1138,7 @@ document.addEventListener('click', (e) => {
     case 'excluir-andamento': {
       const p = processo(b.dataset.proc); if (!p) break;
       if (!confirm('Excluir este andamento?')) break;
-      p.andamentos = (p.andamentos || []).filter((a) => a.id !== id); salvar(); render();
+      p.andamentos = (p.andamentos || []).filter((a) => a.id !== id); anotarExclusao(id); salvar(); render();
       break;
     }
     case 'filtro': filtros[b.dataset.campo] = b.dataset.valor; render(); break;
@@ -861,6 +1154,7 @@ document.addEventListener('click', (e) => {
     }
     case 'restaurar-exemplo':
       if (!confirm('Apagar tudo o que foi digitado neste navegador e voltar aos dados de exemplo?')) break;
+      if (modo !== 'demo') break;
       db = exemplo(); salvar(); render(); toast('Dados de exemplo restaurados.');
       break;
   }
@@ -873,7 +1167,7 @@ document.addEventListener('submit', (e) => {
   const p = processo(f.dataset.id); if (!p) return;
   const dados = Object.fromEntries(new FormData(f));
   if (!dados.texto.trim()) return;
-  (p.andamentos = p.andamentos || []).push({ id: uid(), data: dados.data, texto: dados.texto.trim(), por: usuarioAtual });
+  (p.andamentos = p.andamentos || []).push({ id: uid(), data: dados.data, texto: dados.texto.trim(), por: usuarioAtual, criado_em: agoraISO() });
   salvar(); render(); toast('Andamento registrado.');
 });
 
@@ -885,10 +1179,9 @@ document.addEventListener('change', (e) => {
     const leitor = new FileReader();
     leitor.onload = () => {
       try {
-        const novo = JSON.parse(leitor.result);
-        if (!Array.isArray(novo.clientes) || !Array.isArray(novo.processos) || !Array.isArray(novo.prazos)) throw new Error('formato');
-        if (!confirm(`Substituir os dados atuais pelos do arquivo (${novo.clientes.length} clientes, ${novo.processos.length} processos)?`)) return;
-        db = novo; salvar(); render(); toast('Dados restaurados.');
+        const novo = normalizarDb(JSON.parse(leitor.result));
+        if (!confirm(`Substituir TODOS os dados atuais pelos da cópia (${novo.clientes.length} clientes, ${novo.processos.length} processos, ${novo.prazos.length} prazos)?`)) return;
+        db = novo; salvar({ substituir: true }); render(); toast('Dados restaurados.');
       } catch (err) { alert('Este arquivo não é uma cópia de segurança válida deste aplicativo.'); }
     };
     leitor.readAsText(t.files[0]);
@@ -918,10 +1211,30 @@ document.addEventListener('input', (e) => {
 });
 
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+document.addEventListener('focusout', () => setTimeout(() => { if (renderPendente) renderSeguro(); }, 300));
+window.addEventListener('focus', verificarMudancas);
+document.addEventListener('visibilitychange', verificarMudancas);
+setInterval(verificarMudancas, 15000);
 
-carregar();
-preencherUsuarios();
-render();
+async function iniciar() {
+  preencherUsuarios();
+  if (!suportaPasta) {
+    if (lerLocal('somorovski-modo') === 'demo') carregarDemo(); else modo = 'sem-suporte';
+  } else {
+    let h = null;
+    try { h = await guardaPasta('ler'); } catch (e) { /* sem pasta guardada */ }
+    if (h) {
+      pasta = h;
+      modo = 'permissao';
+      try {
+        if ((await h.queryPermission({ mode: 'readwrite' })) === 'granted' && !(await abrirPasta(h))) modo = 'inicio';
+      } catch (e) { console.warn(e); modo = 'permissao'; }
+    } else if (lerLocal('somorovski-modo') === 'demo') carregarDemo();
+    else modo = 'inicio';
+  }
+  render();
+}
+iniciar();
 </script>
 </body>
 </html>
