@@ -213,6 +213,44 @@ dialog::backdrop { background: rgba(46,42,45,.45); }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--texto); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: .92rem; z-index: 50; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.mostrar { opacity: 1; }
 
+/* Agenda */
+label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 4px 0 14px; }
+label.check input { width: auto; margin-top: 4px; }
+.faixa-google { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; background: var(--atencao-fundo); color: var(--atencao); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: .92rem; }
+.faixa-google.ok { background: var(--malva-claro); color: var(--texto); }
+.faixa-google .acoes { gap: 14px; }
+.aviso-erro { background: var(--erro-fundo); color: var(--erro); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: .92rem; }
+.bolinha { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: baseline; }
+.lista-agendas { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.agenda-barra { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.agenda-barra .periodo { font-family: var(--serifa); font-size: 1.4rem; font-weight: 600; margin: 0 8px; font-variant-numeric: lining-nums; }
+.grade-agenda { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.mes-cab { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); text-align: center; margin-bottom: 4px; }
+.dia { background: #fff; border: 1px solid var(--borda); border-radius: 8px; min-height: 180px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mes .dia { min-height: 112px; }
+.dia.hoje { border-color: var(--malva-escuro); box-shadow: 0 0 0 2px var(--malva-claro); }
+.dia.fora { background: var(--fundo); }
+.dia.fora .dia-num { opacity: .5; }
+.dia-cab { display: flex; justify-content: space-between; align-items: center; font-size: .75rem; color: var(--suave); text-transform: uppercase; letter-spacing: .05em; }
+.dia-num { background: none; border: 0; font: inherit; font-size: .9rem; font-weight: 600; color: var(--texto); cursor: pointer; padding: 1px 7px; border-radius: 999px; font-variant-numeric: lining-nums; }
+.dia-num:hover { background: var(--malva-claro); }
+.dia.hoje .dia-num { background: var(--malva-escuro); color: #fff; }
+.ev { display: block; width: 100%; text-align: left; font: inherit; font-size: .8rem; line-height: 1.25; padding: 4px 6px; border: 0; border-left: 3px solid var(--malva); border-radius: 5px; background: var(--malva-claro); color: var(--texto); text-decoration: none; cursor: pointer; overflow: hidden; word-break: break-word; }
+.ev:hover { filter: brightness(.97); }
+.ev .h { font-weight: 700; margin-right: 4px; font-variant-numeric: tabular-nums; }
+.ev .ev-sub { display: block; color: var(--suave); font-size: .74rem; }
+.ev.atrasado { border-left-color: var(--erro); background: var(--erro-fundo); }
+.ev.urgente { border-left-color: var(--atencao); background: var(--atencao-fundo); }
+.ev.cumprido { opacity: .6; text-decoration: line-through; border-left-color: var(--ok); }
+.ev-google { background: #f2f2f4; border-left-color: #8a8a96; }
+.mais { background: none; border: 0; font: inherit; font-size: .75rem; color: var(--malva-escuro); cursor: pointer; text-align: left; padding: 2px 4px; }
+.legenda { font-size: .8rem; color: var(--suave); margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.legenda .amostra { display: inline-block; width: auto; cursor: default; }
+
+@media (max-width: 900px) {
+  .grade-agenda.semana { grid-template-columns: 1fr; }
+  .semana .dia { min-height: 0; }
+}
 @media (max-width: 860px) {
   .duas { grid-template-columns: 1fr; }
 }
@@ -377,13 +415,14 @@ function mesclar(a, b) {
     }
     return { ...p, andamentos: [...m.values()].filter((an) => !exc[an.id]) };
   });
+  const config = ((a.config && a.config.alterado_em) || '') > ((b.config && b.config.alterado_em) || '') ? a.config : (b.config || a.config);
   return {
-    versao: 1, criado_em: a.criado_em || b.criado_em,
+    versao: 1, criado_em: a.criado_em || b.criado_em, config: config || {},
     clientes: col('clientes'), processos, prazos: col('prazos'), excluidos: exc,
     atualizado_em: [a.atualizado_em || '', b.atualizado_em || ''].sort().pop(),
   };
 }
-const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos]);
+const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.config]);
 
 /* Guarda a pasta escolhida no navegador, para não precisar escolher de novo. */
 function guardaPasta(op, valor) {
@@ -445,8 +484,14 @@ async function copiaDiaria() {
 }
 
 let fila = Promise.resolve();
+let timerGoogle = null;
+function agendarSincGoogle() {
+  clearTimeout(timerGoogle);
+  timerGoogle = setTimeout(() => { if (typeof sincronizarGoogle === 'function') sincronizarGoogle(); }, 2500);
+}
 function salvar(opcoes = {}) {
   db.atualizado_em = agoraISO();
+  if (!opcoes.doGoogle) agendarSincGoogle();
   if (modo === 'demo') { gravarLocal(CHAVE, JSON.stringify(db)); return; }
   if (modo !== 'pasta') return;
   definirStatus('Salvando…');
@@ -489,7 +534,7 @@ function verificarMudancas() {
     db = mesclar(disco, db);
     ultimaMod = f.lastModified;
     erroSync = '';
-    if (assinatura(db) !== antes) { definirStatus('Atualizado às ' + horaAgora()); renderSeguro(); }
+    if (assinatura(db) !== antes) { definirStatus('Atualizado às ' + horaAgora()); renderSeguro(); agendarSincGoogle(); }
   }).catch((e) => console.warn('Verificação adiada:', e));
 }
 
@@ -529,6 +574,212 @@ function carregarDemo() {
 }
 
 let usuarioAtual = lerLocal('somorovski-usuario') || 'flavia';
+
+/* ================= Google Agenda =================
+   Cada pessoa conecta a própria conta Google no próprio navegador. O acesso
+   dura 1 hora (regra do Google para apps sem servidor); depois, basta um
+   clique em "Reconectar". Nada dos dados do escritório vai para o Google,
+   exceto os prazos que a pessoa escolher enviar para a agenda dela. */
+const GOOGLE_CLIENT_ID = '826091551679-ldqcje5bp18m351dj6l483s6hf74oar1.apps.googleusercontent.com';
+const GOOGLE_ESCOPOS = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events';
+const FUSO = 'America/Sao_Paulo';
+const G = { token: '', expira: 0, email: '', calendarios: [], selecionados: [], cache: {}, carregando: '', erro: '' };
+try { Object.assign(G, JSON.parse(lerLocal('somorovski-google') || '{}')); } catch (e) { /* ignora */ }
+function salvarG() {
+  gravarLocal('somorovski-google', JSON.stringify({ token: G.token, expira: G.expira, email: G.email, calendarios: G.calendarios, selecionados: G.selecionados }));
+}
+const googleOk = () => !!G.token && Date.now() < G.expira;
+
+let gisPromessa = null;
+function carregarGIS() {
+  if (!gisPromessa) {
+    gisPromessa = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = res; s.onerror = () => { gisPromessa = null; rej(new Error('Não foi possível carregar o Google.')); };
+      document.head.appendChild(s);
+    });
+  }
+  return gisPromessa;
+}
+
+let clienteToken = null;
+function conectarGoogle() {
+  if (!(window.google && google.accounts && google.accounts.oauth2)) {
+    carregarGIS().then(() => toast('Pronto. Clique de novo em Conectar.'), () => toast('Não foi possível carregar o Google. Confira a internet.'));
+    return;
+  }
+  if (!clienteToken) {
+    clienteToken = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID, scope: GOOGLE_ESCOPOS, callback: aoReceberToken,
+      error_callback: (e) => { if (e && e.type !== 'popup_closed') toast('Não foi possível conectar ao Google.'); },
+    });
+  }
+  const opc = { prompt: G.email ? '' : 'consent' };
+  if (G.email) opc.login_hint = G.email;
+  clienteToken.requestAccessToken(opc);
+}
+async function aoReceberToken(r) {
+  if (r.error) { toast('O Google não autorizou o acesso.'); return; }
+  if (!google.accounts.oauth2.hasGrantedAllScopes(r, ...GOOGLE_ESCOPOS.split(' '))) {
+    toast('Para a agenda funcionar, marque as duas permissões na tela do Google.');
+    return;
+  }
+  G.token = r.access_token;
+  G.expira = Date.now() + (Number(r.expires_in || 3600) - 120) * 1000;
+  try {
+    const l = await gfetch('/users/me/calendarList?minAccessRole=reader&maxResults=250');
+    G.calendarios = (l.items || []).map((c) => ({ id: c.id, nome: c.summaryOverride || c.summary, cor: c.backgroundColor, primary: !!c.primary, papel: c.accessRole }));
+    const principal = G.calendarios.find((c) => c.primary);
+    G.email = principal ? principal.id : G.email || 'Google';
+  } catch (e) { toast('Conectado, mas não foi possível listar as agendas.'); }
+  G.cache = {}; G.erro = '';
+  salvarG(); render(); toast('Google Agenda conectado.');
+  sincronizarGoogle();
+}
+/* A agenda do escritório fica registrada no arquivo de dados, então vale para os dois computadores. */
+const agendaEscritorio = () => (db.config && db.config.agenda_google) || null;
+const calendarioAcessivel = () => { const a = agendaEscritorio(); return a ? G.calendarios.find((c) => c.id === a.id) : null; };
+function escolherAgenda(id) {
+  const c = G.calendarios.find((x) => x.id === id);
+  if (!c) return;
+  db.config = { ...(db.config || {}), agenda_google: { id: c.id, nome: c.nome }, alterado_em: agoraISO() };
+  salvar(); G.cache = {}; render(); toast(`Agenda “${c.nome}” definida como agenda do escritório.`);
+  sincronizarGoogle();
+}
+function desconectarGoogle() {
+  if (G.token && window.google && google.accounts) try { google.accounts.oauth2.revoke(G.token, () => {}); } catch (e) { /* ignora */ }
+  Object.assign(G, { token: '', expira: 0, email: '', calendarios: [], selecionados: [], cache: {}, erro: '' });
+  apagarLocal('somorovski-google'); render();
+}
+
+async function gfetch(caminho, opcoes = {}) {
+  if (!googleOk()) throw new Error('sem-token');
+  const r = await fetch('https://www.googleapis.com/calendar/v3' + caminho, {
+    ...opcoes, headers: { Authorization: 'Bearer ' + G.token, 'Content-Type': 'application/json', ...(opcoes.headers || {}) },
+  });
+  if (r.status === 401) { G.token = ''; salvarG(); throw new Error('sem-token'); }
+  if (!r.ok) throw new Error(`Google ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return r.status === 204 ? null : r.json();
+}
+
+function normalizarEvento(e, c) {
+  const diaInteiro = !!(e.start && e.start.date);
+  let ini, fim, hora = '';
+  if (diaInteiro) { ini = e.start.date; fim = somaDias(e.end.date, -1); }
+  else {
+    const d = new Date(e.start.dateTime), f = new Date(e.end.dateTime);
+    ini = isoLocal(d); hora = z2(d.getHours()) + ':' + z2(d.getMinutes()); fim = isoLocal(new Date(Math.max(d, f - 1)));
+  }
+  const priv = (e.extendedProperties && e.extendedProperties.private) || {};
+  return { id: e.id, titulo: e.summary || '(sem título)', ini, fim, hora, diaInteiro, link: e.htmlLink, local: e.location || '', cor: c.cor, cal: c.nome, prazoId: priv.somorovski_prazo || '' };
+}
+async function listarEventosGoogle(calId, ini, fim) {
+  const tMin = encodeURIComponent(dataDe(ini).toISOString()), tMax = encodeURIComponent(dataDe(fim).toISOString());
+  const itens = [];
+  let pagina = '';
+  do {
+    const r = await gfetch(`/calendars/${encodeURIComponent(calId)}/events?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin=${tMin}&timeMax=${tMax}${pagina ? '&pageToken=' + encodeURIComponent(pagina) : ''}`);
+    itens.push(...(r.items || []).filter((e) => e.status !== 'cancelled'));
+    pagina = r.nextPageToken || '';
+  } while (pagina);
+  return itens;
+}
+async function carregarEventos(ini, fim) {
+  const c = calendarioAcessivel();
+  if (!c) return [];
+  return (await listarEventosGoogle(c.id, ini, fim)).map((e) => normalizarEvento(e, c));
+}
+
+/* Monta o evento do Google a partir de um prazo do app. */
+function corpoEvento(z) {
+  const proc = z.processo_id && processo(z.processo_id);
+  const cli = proc && cliente(proc.cliente_id);
+  const endereco = location.origin + location.pathname + (proc ? '#/processos/' + proc.id : '#/prazos');
+  const descricao = [
+    z.tipo,
+    proc ? `Processo: ${proc.numero || 'sem número'}${proc.orgao ? ' · ' + proc.orgao : ''}` : '',
+    z.observacoes,
+    z.responsavel ? 'Responsável: ' + nomeUsuario(z.responsavel) : '',
+    '', 'Abrir no app do escritório: ' + endereco,
+  ].filter((l, i, a) => l || (i > 0 && a[i - 1])).join('\n');
+  const corpo = {
+    summary: (z.status === 'cumprido' ? '✓ ' : '') + z.titulo + (cli ? ' — ' + cli.nome : ''),
+    description: descricao,
+    extendedProperties: { private: { somorovski_prazo: z.id } },
+  };
+  if (z.hora) {
+    const [h, m] = z.hora.split(':').map(Number);
+    const fim = h >= 23 ? '23:59' : z2(h + 1) + ':' + z2(m);
+    corpo.start = { dateTime: `${z.data}T${z.hora}:00`, timeZone: FUSO };
+    corpo.end = { dateTime: `${z.data}T${fim}:00`, timeZone: FUSO };
+  } else {
+    corpo.start = { date: z.data };
+    corpo.end = { date: somaDias(z.data, 1) };
+  }
+  return corpo;
+}
+const caminhoEvento = (ev) => `/calendars/${encodeURIComponent(ev.cal)}/events/${encodeURIComponent(ev.id)}`;
+const naoExiste = (e) => / 404| 410/.test(e.message);
+
+/* Mantém a agenda do escritório no Google igual aos prazos do app.
+   Roda em qualquer computador conectado ao Google: assim os prazos que o
+   Dr. Pacheco cadastrar vão para a agenda mesmo que ele não conecte o Google.
+   Cada evento leva a identificação do prazo, o que evita duplicatas. */
+const JANELA_SINC = 60; // prazos com mais de 60 dias no passado não são mexidos
+let sincronizando = false;
+async function sincronizarGoogle() {
+  const c = calendarioAcessivel();
+  if (!googleOk() || !c || sincronizando || modo !== 'pasta') return; // nunca envia dados fictícios da demonstração
+  sincronizando = true;
+  let mudou = false, erros = 0;
+  try {
+    const desde = somaDias(hoje(), -JANELA_SINC);
+    const eventos = await listarEventosGoogle(c.id, desde, somaDias(hoje(), 800));
+    const porPrazo = new Map();
+    for (const e of eventos) {
+      const pid = e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.somorovski_prazo;
+      if (pid) porPrazo.set(pid, e.id);
+    }
+    // Prazos excluídos no app: apaga o evento correspondente.
+    for (const [pid, eid] of porPrazo) {
+      if (!prazo(pid) && db.excluidos && db.excluidos[pid]) {
+        await gfetch(caminhoEvento({ cal: c.id, id: eid }), { method: 'DELETE' }).catch((e) => { if (!naoExiste(e)) erros++; });
+        mudou = true;
+      }
+    }
+    for (const z of db.prazos) {
+      if (z.data < desde) continue;
+      const ligado = z.google_evento && z.google_evento.cal === c.id ? z.google_evento.id : '';
+      const eid = porPrazo.get(z.id) || ligado;
+      if (z.fora_google) { // a pessoa desmarcou "mostrar na agenda"
+        if (eid) await gfetch(caminhoEvento({ cal: c.id, id: eid }), { method: 'DELETE' }).catch((e) => { if (!naoExiste(e)) erros++; });
+        if (z.google_evento) { delete z.google_evento; tocar(z); mudou = true; }
+        continue;
+      }
+      if (eid && ligado === eid && z.google_evento.sinc === z.alterado_em) continue; // já está igual
+      try {
+        let r = null;
+        if (eid) r = await gfetch(caminhoEvento({ cal: c.id, id: eid }), { method: 'PUT', body: JSON.stringify(corpoEvento(z)) }).catch((e) => { if (naoExiste(e)) return null; throw e; });
+        if (!r) r = await gfetch(`/calendars/${encodeURIComponent(c.id)}/events`, { method: 'POST', body: JSON.stringify(corpoEvento(z)) });
+        const t = agoraISO();
+        z.alterado_em = t;
+        z.google_evento = { id: r.id, cal: c.id, sinc: t };
+        mudou = true;
+      } catch (e) {
+        if (e.message === 'sem-token') throw e;
+        console.warn('Prazo não enviado ao Google:', z.titulo, e); erros++;
+      }
+    }
+    G.erro = erros ? 'Alguns prazos não puderam ser enviados ao Google Agenda. Confira se a sua conta pode editar a agenda do escritório.' : '';
+  } catch (e) {
+    if (e.message !== 'sem-token') { console.warn(e); G.erro = 'Não foi possível sincronizar com o Google Agenda agora.'; }
+  } finally {
+    sincronizando = false;
+  }
+  if (mudou) { salvar({ doGoogle: true }); G.cache = {}; }
+  if (mudou || G.erro) { if (rotaAtual().sec === 'agenda') renderSeguro(); }
+}
 
 /* Dados fictícios, com datas relativas a hoje para a demonstração parecer viva. */
 function exemplo() {
@@ -894,6 +1145,131 @@ function vSemSuporte() {
   </div>`;
 }
 
+/* ---------- Agenda ---------- */
+const agenda = { visao: 'semana', ref: hoje(), resp: '' };
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const corSegura = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : 'var(--malva)');
+
+function intervaloAgenda() {
+  const ref = dataDe(agenda.ref);
+  if (agenda.visao === 'semana') { const ini = somaDias(agenda.ref, -ref.getDay()); return { ini, fim: somaDias(ini, 7) }; }
+  const primeiro = isoLocal(new Date(ref.getFullYear(), ref.getMonth(), 1));
+  const ultimo = isoLocal(new Date(ref.getFullYear(), ref.getMonth() + 1, 0));
+  return { ini: somaDias(primeiro, -dataDe(primeiro).getDay()), fim: somaDias(ultimo, 7 - dataDe(ultimo).getDay()) };
+}
+function rotuloPeriodo(ini, fim) {
+  const ref = dataDe(agenda.ref);
+  if (agenda.visao === 'mes') return `${MESES[ref.getMonth()]} de ${ref.getFullYear()}`;
+  const a = dataDe(ini), b = dataDe(somaDias(fim, -1));
+  return `${a.getDate()} ${MESES_CURTOS[a.getMonth()]}${a.getFullYear() !== b.getFullYear() ? ' ' + a.getFullYear() : ''} – ${b.getDate()} ${MESES_CURTOS[b.getMonth()]} ${b.getFullYear()}`;
+}
+function itensDoDia(dia, eventos) {
+  const ids = new Set(db.prazos.map((z) => z.id));
+  const prazos = db.prazos.filter((z) => z.data === dia && (!agenda.resp || z.responsavel === agenda.resp)).map((z) => ({ hora: z.hora || '', z }));
+  const doGoogle = eventos.filter((e) => e.ini <= dia && dia <= e.fim && !(e.prazoId && ids.has(e.prazoId)))
+    .map((e) => ({ hora: e.diaInteiro || e.ini !== dia ? '' : e.hora, e }));
+  return [...prazos, ...doGoogle].sort((a, b) => a.hora.localeCompare(b.hora));
+}
+function itemAgenda(it) {
+  if (it.z) {
+    const z = it.z, proc = z.processo_id && processo(z.processo_id), cli = proc && cliente(proc.cliente_id);
+    const dica = [z.titulo, z.tipo, cli && cli.nome, z.responsavel && nomeUsuario(z.responsavel)].filter(Boolean).join(' · ');
+    return `<button type="button" class="ev ${classePrazo(z)}" data-acao="editar-prazo" data-id="${esc(z.id)}" title="${esc(dica)}">${it.hora ? `<span class="h">${esc(it.hora)}</span>` : ''}${esc(z.titulo)}${cli ? `<span class="ev-sub">${esc(cli.nome)}</span>` : ''}</button>`;
+  }
+  const e = it.e;
+  return `<a class="ev ev-google" href="${esc(e.link)}" target="_blank" rel="noopener" style="border-left-color:${corSegura(e.cor)}" title="${esc(e.titulo + (e.local ? ' · ' + e.local : '') + ' (Google Agenda)')}">${it.hora ? `<span class="h">${esc(it.hora)}</span>` : ''}${esc(e.titulo)}</a>`;
+}
+
+function caixaGoogle() {
+  if (modo === 'demo') return '<div class="faixa-google">Na demonstração, a ligação com o Google Agenda fica desligada, para os dados fictícios não irem para a sua agenda real.</div>';
+  const ag = agendaEscritorio();
+  if (!G.email) {
+    return `<section class="cartao google-box">
+      <h2>Google Agenda</h2>
+      <p>Conecte a sua conta Google para que os prazos e audiências do app apareçam na agenda do escritório no Google, e os compromissos dessa agenda apareçam aqui.</p>
+      <div class="acoes"><button type="button" class="btn" data-acao="google-conectar">Conectar o Google Agenda</button></div>
+      <p class="dica">Na primeira vez, o Google vai avisar que “não verificou este app”. É normal (o app é privado do escritório): clique em <strong>Avançado → Acessar Escritório Somorovski</strong> e marque as permissões da agenda.</p>
+    </section>`;
+  }
+  if (!googleOk()) {
+    return `<div class="faixa-google">Google Agenda (${esc(G.email)}): por segurança, o Google pede para reconectar a cada hora. <button type="button" class="btn btn-pq" data-acao="google-conectar">Reconectar</button></div>`;
+  }
+  if (!ag) {
+    const editaveis = G.calendarios.filter((c) => c.papel === 'owner' || c.papel === 'writer');
+    return `<section class="cartao google-box">
+      <h2>Qual é a agenda do escritório?</h2>
+      <p>Escolha a agenda do Google que você e o Dr. Pacheco vão usar juntos. Todos os prazos e audiências do app vão para ela automaticamente.</p>
+      <p class="dica">Recomendado: no Google Agenda, crie uma agenda só para isso (por exemplo, “Escritório”) e compartilhe com o Dr. Pacheco com a permissão “Fazer alterações nos eventos”. Depois, clique em “Atualizar lista”.</p>
+      <div class="lista-agendas">${editaveis.map((c) => `<button type="button" class="chip" data-acao="escolher-agenda" data-id="${esc(c.id)}"><span class="bolinha" style="background:${corSegura(c.cor)}"></span>${esc(c.nome)}${c.primary ? ' (principal)' : ''}</button>`).join('') || '<p class="vazio">Nenhuma agenda editável encontrada.</p>'}</div>
+      <div class="acoes"><button type="button" class="btn-link" data-acao="google-conectar">Atualizar lista</button><button type="button" class="btn-link" data-acao="google-desconectar">Desconectar o Google</button></div>
+    </section>`;
+  }
+  if (!calendarioAcessivel()) {
+    return `<section class="cartao google-box">
+      <h2>Agenda do escritório não compartilhada com esta conta</h2>
+      <p>A agenda do escritório é “${esc(ag.nome)}”, mas ela não aparece na conta Google <strong>${esc(G.email)}</strong>. Peça para quem criou a agenda compartilhá-la com esta conta (permissão “Fazer alterações nos eventos”) e depois clique em “Atualizar lista”.</p>
+      <div class="acoes"><button type="button" class="btn btn-pq" data-acao="google-conectar">Atualizar lista</button><button type="button" class="btn-link" data-acao="trocar-agenda">Usar outra agenda</button><button type="button" class="btn-link" data-acao="google-desconectar">Desconectar o Google</button></div>
+    </section>`;
+  }
+  return `<div class="faixa-google ok">
+    <span><span class="bolinha" style="background:${corSegura(calendarioAcessivel().cor)}"></span>Agenda do escritório: <strong>${esc(ag.nome)}</strong> · conta ${esc(G.email)}${G.carregando || sincronizando ? ' · atualizando…' : ''}</span>
+    <span class="acoes"><button type="button" class="btn-link" data-acao="google-atualizar">Atualizar</button><button type="button" class="btn-link" data-acao="trocar-agenda">Trocar agenda</button><button type="button" class="btn-link" data-acao="google-desconectar">Desconectar</button></span>
+  </div>`;
+}
+
+function vAgenda() {
+  carregarGIS().catch(() => {});
+  const { ini, fim } = intervaloAgenda();
+  const chave = `${ini}|${fim}|${(agendaEscritorio() || {}).id || ''}`;
+  let eventos = [];
+  if (googleOk() && calendarioAcessivel()) {
+    const c = G.cache;
+    if (c.chave === chave && Date.now() - c.em < 5 * 60000) eventos = c.eventos;
+    else {
+      if (c.chave === chave) eventos = c.eventos;
+      if (G.carregando !== chave) {
+        G.carregando = chave;
+        carregarEventos(ini, fim)
+          .then((evs) => { G.cache = { chave, eventos: evs, em: Date.now() }; })
+          .catch((e) => { G.cache = { chave, eventos: [], em: Date.now() }; if (e.message !== 'sem-token') G.erro = 'Não foi possível ler o Google Agenda agora.'; })
+          .finally(() => { G.carregando = ''; if (rotaAtual().sec === 'agenda') renderSeguro(); });
+      }
+    }
+  }
+  const dias = [];
+  for (let d = ini; d < fim; d = somaDias(d, 1)) dias.push(d);
+  const h = hoje(), mesRef = dataDe(agenda.ref).getMonth();
+  const LIMITE_MES = 4;
+  const celula = (d) => {
+    const itens = itensDoDia(d, eventos);
+    const dt = dataDe(d);
+    const mostrar = agenda.visao === 'mes' ? itens.slice(0, LIMITE_MES) : itens;
+    return `<div class="dia ${d === h ? 'hoje' : ''} ${agenda.visao === 'mes' && dt.getMonth() !== mesRef ? 'fora' : ''}">
+      <div class="dia-cab"><span>${agenda.visao === 'semana' ? DIAS[dt.getDay()] : ''}</span><button type="button" class="dia-num" data-acao="novo-prazo-dia" data-dia="${d}" title="Novo prazo em ${fmtData(d)}">${dt.getDate()}</button></div>
+      ${mostrar.map(itemAgenda).join('')}
+      ${itens.length > mostrar.length ? `<button type="button" class="mais" data-acao="ir-dia" data-dia="${d}">+${itens.length - mostrar.length} mais</button>` : ''}
+    </div>`;
+  };
+  const chip = (v, r) => `<button type="button" class="chip ${agenda.visao === v ? 'ativo' : ''}" data-acao="agenda-visao" data-valor="${v}">${r}</button>`;
+  return `
+  <div class="cabecalho"><h1>Agenda</h1><button type="button" class="btn" data-acao="novo-prazo">+ Novo prazo ou compromisso</button></div>
+  ${caixaGoogle()}
+  ${G.erro ? `<div class="aviso-erro">${esc(G.erro)}</div>` : ''}
+  <div class="agenda-barra">
+    <button type="button" class="btn btn-sec btn-pq" data-acao="agenda-nav" data-valor="-1" aria-label="Anterior">‹</button>
+    <button type="button" class="btn btn-sec btn-pq" data-acao="agenda-nav" data-valor="0">Hoje</button>
+    <button type="button" class="btn btn-sec btn-pq" data-acao="agenda-nav" data-valor="1" aria-label="Próximo">›</button>
+    <span class="periodo">${esc(rotuloPeriodo(ini, fim))}</span>
+    <span class="chips" style="margin:0 0 0 auto">${chip('semana', 'Semana')}${chip('mes', 'Mês')}
+      <select data-acao-agenda="resp" aria-label="Prazos de"><option value="">Prazos de todos</option>${USUARIOS.map((u) => `<option value="${u.id}" ${agenda.resp === u.id ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>
+    </span>
+  </div>
+  ${agenda.visao === 'mes' ? `<div class="mes-cab">${DIAS.map((d) => `<span>${d}</span>`).join('')}</div>` : ''}
+  <div class="grade-agenda ${agenda.visao}">${dias.map(celula).join('')}</div>
+  <p class="legenda"><span class="ev amostra">Prazo do app</span> <span class="ev atrasado amostra">Atrasado</span> <span class="ev urgente amostra">Hoje/amanhã</span> <span class="ev ev-google amostra">Evento criado no Google</span> · Clique no número do dia para criar um prazo nele.</p>`;
+}
+
 function vEmBreve(nome, etapa, texto) {
   return `<h1>${esc(nome)}</h1><section class="cartao"><p><strong>Chega na ${esc(etapa)}.</strong> ${esc(texto)}</p><p><a href="#/">← Voltar ao painel</a></p></section>`;
 }
@@ -910,6 +1286,7 @@ function campoHTML(c, v) {
   const val = v[c.n] ?? c.padrao ?? '';
   const req = c.req ? ' required' : '';
   let ctrl;
+  if (c.t === 'checkbox') return `<label class="check largo"><input type="checkbox" name="${c.n}" value="1"${val ? ' checked' : ''}> <span>${esc(c.r)}</span></label>`;
   if (c.t === 'select') ctrl = `<select name="${c.n}"${req}>${opcoesHTML(c.op, val, c.vazio)}</select>`;
   else if (c.t === 'textarea') ctrl = `<textarea name="${c.n}" rows="${c.rows || 3}"${req} maxlength="5000">${esc(val)}</textarea>`;
   else ctrl = `<input name="${c.n}" type="${c.t || 'text'}" value="${esc(val)}"${req} ${c.attrs || ''}>`;
@@ -998,6 +1375,7 @@ const camposPrazo = () => [
     { n: 'processo_id', r: 'Processo', t: 'select', largo: true, vazio: 'Sem processo vinculado', op: db.processos.slice().sort((a, b) => rotuloProcesso(a).localeCompare(rotuloProcesso(b), 'pt-BR')).map((p) => [p.id, rotuloProcesso(p)]) },
     { n: 'status', r: 'Situação', t: 'select', op: [['pendente', 'Pendente'], ['cumprido', 'Cumprido']], padrao: 'pendente', vazio: false },
     { n: 'observacoes', r: 'Observações', t: 'textarea', largo: true },
+    ...(agendaEscritorio() ? [{ n: 'no_google', r: `Mostrar na agenda do escritório no Google (“${agendaEscritorio().nome}”)`, t: 'checkbox' }] : []),
   ] },
 ];
 
@@ -1022,11 +1400,16 @@ function formProcesso(id, clienteId) {
     },
   });
 }
-function formPrazo(id, processoId) {
+function formPrazo(id, processoId, data) {
   const z = id ? prazo(id) : null;
   abrirForm({
-    titulo: z ? 'Editar prazo' : 'Novo prazo ou compromisso', secoes: camposPrazo(), valores: z || { processo_id: processoId || '', data: hoje() },
-    aoSalvar: (d) => { if (z) tocar(Object.assign(z, d)); else db.prazos.push(tocar({ id: uid(), criado_em: agoraISO(), criado_por: usuarioAtual, ...d })); },
+    titulo: z ? 'Editar prazo' : 'Novo prazo ou compromisso', secoes: camposPrazo(),
+    valores: z ? { ...z, no_google: !z.fora_google } : { processo_id: processoId || '', data: data || hoje(), no_google: true },
+    aoSalvar: (d) => {
+      if (agendaEscritorio()) d.fora_google = d.no_google !== '1';
+      delete d.no_google;
+      if (z) tocar(Object.assign(z, d)); else db.prazos.push(tocar({ id: uid(), criado_em: agoraISO(), criado_por: usuarioAtual, ...d }));
+    },
     excluir: z ? () => { if (!confirm('Excluir este prazo definitivamente?')) return false; db.prazos = db.prazos.filter((x) => x.id !== z.id); anotarExclusao(z.id); } : null,
   });
 }
@@ -1034,7 +1417,7 @@ function formPrazo(id, processoId) {
 /* ================= Navegação ================= */
 const MENU = [
   ['', 'Painel'], ['prazos', 'Prazos'], ['clientes', 'Clientes'], ['processos', 'Processos'],
-  ['agenda', 'Agenda', true], ['financeiro', 'Financeiro', true], ['dados', 'Dados'],
+  ['agenda', 'Agenda'], ['financeiro', 'Financeiro', true], ['dados', 'Dados'],
 ];
 function rotaAtual() { const [sec = '', id] = location.hash.replace(/^#\/?/, '').split('/'); return { sec, id: id ? decodeURIComponent(id) : '' }; }
 
@@ -1072,7 +1455,7 @@ function render() {
     '': vPainel, prazos: vPrazos, dados: vDados,
     clientes: () => (id ? vCliente(id) : vClientes()),
     processos: () => (id ? vProcesso(id) : vProcessos()),
-    agenda: () => vEmBreve('Agenda', 'Etapa 2', 'A agenda vai mostrar os prazos do escritório junto com os eventos do Google Agenda, em visão de dia, semana e mês, e permitir enviar audiências e prazos para o Google Agenda.'),
+    agenda: vAgenda,
     financeiro: () => vEmBreve('Financeiro', 'Etapa 3', 'Contas a pagar e a receber, honorários e parcelas por cliente, fluxo de caixa e relatório mensal.'),
   };
   $('#app').innerHTML = (telas[sec] || vPainel)();
@@ -1092,6 +1475,27 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   const { acao, id } = b.dataset;
   switch (acao) {
+    case 'google-conectar': conectarGoogle(); break;
+    case 'google-desconectar':
+      if (confirm('Desconectar a sua conta Google deste computador? Os eventos já enviados continuam na agenda do Google.')) desconectarGoogle();
+      break;
+    case 'google-atualizar': G.cache = {}; G.erro = ''; render(); sincronizarGoogle(); break;
+    case 'escolher-agenda': escolherAgenda(id); break;
+    case 'trocar-agenda':
+      if (!confirm('Trocar a agenda do escritório no Google? Os próximos prazos irão para a nova agenda escolhida; os eventos já criados na agenda atual ficam onde estão.')) break;
+      db.config = { ...(db.config || {}), agenda_google: null, alterado_em: agoraISO() }; salvar(); G.cache = {}; render();
+      break;
+    case 'agenda-visao': agenda.visao = b.dataset.valor; render(); break;
+    case 'agenda-nav': {
+      const n = Number(b.dataset.valor);
+      if (n === 0) agenda.ref = hoje();
+      else if (agenda.visao === 'semana') agenda.ref = somaDias(agenda.ref, 7 * n);
+      else { const d = dataDe(agenda.ref); agenda.ref = isoLocal(new Date(d.getFullYear(), d.getMonth() + n, 1)); }
+      render();
+      break;
+    }
+    case 'ir-dia': agenda.visao = 'semana'; agenda.ref = b.dataset.dia; render(); break;
+    case 'novo-prazo-dia': formPrazo(null, null, b.dataset.dia); break;
     case 'escolher-pasta': escolherPasta(); break;
     case 'reabrir-pasta': reabrirPasta(); break;
     case 'usar-demo': carregarDemo(); location.hash = '#/'; render(); break;
@@ -1175,6 +1579,7 @@ document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.id === 'usuario') { usuarioAtual = t.value; gravarLocal('somorovski-usuario', usuarioAtual); render(); return; }
   if (t.dataset.filtro) { filtros[t.dataset.filtro] = t.value; render(); return; }
+  if (t.dataset.acaoAgenda === 'resp') { agenda.resp = t.value; render(); return; }
   if (t.dataset.acaoArquivo === 'importar' && t.files[0]) {
     const leitor = new FileReader();
     leitor.onload = () => {
@@ -1215,6 +1620,8 @@ document.addEventListener('focusout', () => setTimeout(() => { if (renderPendent
 window.addEventListener('focus', verificarMudancas);
 document.addEventListener('visibilitychange', verificarMudancas);
 setInterval(verificarMudancas, 15000);
+setInterval(() => { if (!document.hidden) sincronizarGoogle(); }, 3 * 60000);
+if (G.email) carregarGIS().catch(() => {});
 
 async function iniciar() {
   preencherUsuarios();
