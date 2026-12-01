@@ -627,15 +627,28 @@ async function aoReceberToken(r) {
   }
   G.token = r.access_token;
   G.expira = Date.now() + (Number(r.expires_in || 3600) - 120) * 1000;
+  G.erro = '';
+  await listarAgendas();
+  G.cache = {};
+  salvarG(); render();
+  if (!G.erro) toast('Google Agenda conectado.');
+  sincronizarGoogle();
+}
+async function listarAgendas() {
   try {
     const l = await gfetch('/users/me/calendarList?minAccessRole=reader&maxResults=250');
     G.calendarios = (l.items || []).map((c) => ({ id: c.id, nome: c.summaryOverride || c.summary, cor: c.backgroundColor, primary: !!c.primary, papel: c.accessRole }));
     const principal = G.calendarios.find((c) => c.primary);
     G.email = principal ? principal.id : G.email || 'Google';
-  } catch (e) { toast('Conectado, mas não foi possível listar as agendas.'); }
-  G.cache = {}; G.erro = '';
-  salvarG(); render(); toast('Google Agenda conectado.');
-  sincronizarGoogle();
+  } catch (e) {
+    console.error(e);
+    G.email = G.email || 'conta Google';
+    G.erro = /accessNotConfigured|has not been used|is disabled|SERVICE_DISABLED/i.test(e.message)
+      ? 'O Google recusou porque a “Google Calendar API” não está ativada no projeto do Google Cloud. Ative em console.cloud.google.com/apis/library/calendar-json.googleapis.com (projeto Escritorio Somorovski), espere 2 minutos e clique em “Atualizar lista”.'
+      : / 403/.test(e.message)
+        ? 'O Google recusou o acesso às agendas (erro 403). Desconecte e conecte de novo, marcando todas as permissões da agenda. Detalhe: ' + e.message.slice(0, 160)
+        : 'Não foi possível listar as suas agendas do Google. Detalhe: ' + e.message.slice(0, 160);
+  }
 }
 /* A agenda do escritório fica registrada no arquivo de dados, então vale para os dois computadores. */
 const agendaEscritorio = () => (db.config && db.config.agenda_google) || null;
@@ -1202,14 +1215,14 @@ function caixaGoogle() {
       <p>Escolha a agenda do Google que você e o Dr. Pacheco vão usar juntos. Todos os prazos e audiências do app vão para ela automaticamente.</p>
       <p class="dica">Recomendado: no Google Agenda, crie uma agenda só para isso (por exemplo, “Escritório”) e compartilhe com o Dr. Pacheco com a permissão “Fazer alterações nos eventos”. Depois, clique em “Atualizar lista”.</p>
       <div class="lista-agendas">${editaveis.map((c) => `<button type="button" class="chip" data-acao="escolher-agenda" data-id="${esc(c.id)}"><span class="bolinha" style="background:${corSegura(c.cor)}"></span>${esc(c.nome)}${c.primary ? ' (principal)' : ''}</button>`).join('') || '<p class="vazio">Nenhuma agenda editável encontrada.</p>'}</div>
-      <div class="acoes"><button type="button" class="btn-link" data-acao="google-conectar">Atualizar lista</button><button type="button" class="btn-link" data-acao="google-desconectar">Desconectar o Google</button></div>
+      <div class="acoes"><button type="button" class="btn-link" data-acao="google-listar">Atualizar lista</button><button type="button" class="btn-link" data-acao="google-desconectar">Desconectar o Google</button></div>
     </section>`;
   }
   if (!calendarioAcessivel()) {
     return `<section class="cartao google-box">
       <h2>Agenda do escritório não compartilhada com esta conta</h2>
       <p>A agenda do escritório é “${esc(ag.nome)}”, mas ela não aparece na conta Google <strong>${esc(G.email)}</strong>. Peça para quem criou a agenda compartilhá-la com esta conta (permissão “Fazer alterações nos eventos”) e depois clique em “Atualizar lista”.</p>
-      <div class="acoes"><button type="button" class="btn btn-pq" data-acao="google-conectar">Atualizar lista</button><button type="button" class="btn-link" data-acao="trocar-agenda">Usar outra agenda</button><button type="button" class="btn-link" data-acao="google-desconectar">Desconectar o Google</button></div>
+      <div class="acoes"><button type="button" class="btn btn-pq" data-acao="google-listar">Atualizar lista</button><button type="button" class="btn-link" data-acao="trocar-agenda">Usar outra agenda</button><button type="button" class="btn-link" data-acao="google-desconectar">Desconectar o Google</button></div>
     </section>`;
   }
   return `<div class="faixa-google ok">
@@ -1476,6 +1489,10 @@ document.addEventListener('click', (e) => {
   const { acao, id } = b.dataset;
   switch (acao) {
     case 'google-conectar': conectarGoogle(); break;
+    case 'google-listar':
+      if (!googleOk()) { conectarGoogle(); break; }
+      G.erro = ''; listarAgendas().then(() => { G.cache = {}; salvarG(); render(); if (!G.erro) { toast('Lista atualizada.'); sincronizarGoogle(); } });
+      break;
     case 'google-desconectar':
       if (confirm('Desconectar a sua conta Google deste computador? Os eventos já enviados continuam na agenda do Google.')) desconectarGoogle();
       break;
