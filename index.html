@@ -36,6 +36,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--fundo); color: var(--texto);
@@ -213,9 +214,51 @@ dialog::backdrop { background: rgba(46,42,45,.45); }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--texto); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: .92rem; z-index: 50; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.mostrar { opacity: 1; }
 
+/* Financeiro */
+.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); margin: 4px 0 18px; overflow-x: auto; scrollbar-width: none; }
+.abas a { padding: 10px 14px; text-decoration: none; color: var(--suave); border-bottom: 3px solid transparent; white-space: nowrap; font-size: .95rem; }
+.abas a.ativo { color: var(--malva-escuro); border-bottom-color: var(--malva-escuro); font-weight: 600; }
+.abas a:hover { color: var(--malva-escuro); }
+.contagem { display: inline-block; background: var(--erro); color: #fff; border-radius: 999px; font-size: .72rem; font-weight: 700; padding: 0 7px; margin-left: 2px; }
+.tile-moeda .num { font-size: 1.7rem; }
+.tile.ok .num { color: var(--ok); }
+.lanc { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 16px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--borda); }
+.lanc:last-child { border-bottom: 0; }
+.lanc:hover { background: var(--malva-claro); }
+.lanc.atrasado { background: var(--erro-fundo); }
+.lanc.pago { opacity: .78; }
+.lanc-corpo { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.lanc-dir { text-align: right; }
+.valor { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }
+.valor.receita { color: var(--ok); }
+.lanc .li-sub .selo { margin-left: 4px; }
+.selo-pago { background: var(--ok-fundo); color: var(--ok); }
+.selo-pendente { background: var(--info-fundo); color: var(--info); }
+.selo-atrasado { background: var(--erro-fundo); color: var(--erro); }
+.alerta { display: block; padding: 12px 16px; border-radius: 8px; font-weight: 600; text-decoration: none; margin-bottom: 12px; }
+.alerta.erro { background: var(--erro-fundo); color: var(--erro); }
+.alerta.atencao { background: var(--atencao-fundo); color: var(--atencao); }
+.duas.iguais { grid-template-columns: 1fr 1fr; }
+.tabela-rolagem { overflow-x: auto; }
+.tabela { width: 100%; border-collapse: collapse; }
+.tabela th, .tabela td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borda); vertical-align: top; font-variant-numeric: tabular-nums; }
+.tabela th { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); background: var(--malva-claro); }
+.tabela tr:last-child td { border-bottom: 0; }
+.tabela.compacta td { font-size: .9rem; }
+.tabela .dir { text-align: right; white-space: nowrap; }
+.barra { display: block; height: 4px; background: var(--malva-claro); border-radius: 2px; margin-top: 4px; }
+.barra span { display: block; height: 100%; background: var(--malva); border-radius: 2px; }
+.cartao.atraso { border-left: 4px solid var(--erro); }
+.cartao.atraso h2 a { color: inherit; }
+@media (max-width: 860px) { .duas.iguais { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .lanc { grid-template-columns: 1fr; }
+  .lanc-dir { text-align: left; }
+}
+
 /* Agenda */
-label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 4px 0 14px; }
-label.check input { width: auto; margin-top: 4px; }
+label.caixa { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 4px 0 14px; }
+label.caixa input { width: auto; margin-top: 4px; }
 .faixa-google { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; background: var(--atencao-fundo); color: var(--atencao); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: .92rem; }
 .faixa-google.ok { background: var(--malva-claro); color: var(--texto); }
 .faixa-google .acoes { gap: 14px; }
@@ -381,14 +424,17 @@ let ultimaMod = 0;         // data de modificação do arquivo na última leitur
 let statusSync = '';
 let erroSync = '';
 
-function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], excluidos: {} }; }
+const COLECOES = ['clientes', 'processos', 'prazos', 'lancamentos', 'recorrencias'];
+function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], lancamentos: [], recorrencias: [], excluidos: {}, config: {} }; }
 let db = vazio();
 const agoraISO = () => new Date().toISOString();
 function tocar(r) { r.alterado_em = agoraISO(); return r; }
 function anotarExclusao(id) { (db.excluidos = db.excluidos || {})[id] = agoraISO(); }
 function normalizarDb(d) {
   if (!d || !Array.isArray(d.clientes) || !Array.isArray(d.processos) || !Array.isArray(d.prazos)) throw new Error('formato inválido');
+  for (const c of COLECOES) if (!Array.isArray(d[c])) d[c] = [];
   d.excluidos = d.excluidos || {};
+  d.config = d.config || {};
   return d;
 }
 
@@ -418,11 +464,11 @@ function mesclar(a, b) {
   const config = ((a.config && a.config.alterado_em) || '') > ((b.config && b.config.alterado_em) || '') ? a.config : (b.config || a.config);
   return {
     versao: 1, criado_em: a.criado_em || b.criado_em, config: config || {},
-    clientes: col('clientes'), processos, prazos: col('prazos'), excluidos: exc,
+    clientes: col('clientes'), processos, prazos: col('prazos'), lancamentos: col('lancamentos'), recorrencias: col('recorrencias'), excluidos: exc,
     atualizado_em: [a.atualizado_em || '', b.atualizado_em || ''].sort().pop(),
   };
 }
-const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.config]);
+const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.lancamentos, d.recorrencias, d.config]);
 
 /* Guarda a pasta escolhida no navegador, para não precisar escolher de novo. */
 function guardaPasta(op, valor) {
@@ -534,7 +580,7 @@ function verificarMudancas() {
     db = mesclar(disco, db);
     ultimaMod = f.lastModified;
     erroSync = '';
-    if (assinatura(db) !== antes) { definirStatus('Atualizado às ' + horaAgora()); renderSeguro(); agendarSincGoogle(); }
+    if (assinatura(db) !== antes) { if (gerarRecorrencias()) salvar(); definirStatus('Atualizado às ' + horaAgora()); renderSeguro(); agendarSincGoogle(); }
   }).catch((e) => console.warn('Verificação adiada:', e));
 }
 
@@ -552,6 +598,7 @@ async function abrirPasta(h) {
   await guardaPasta('gravar', h);
   if (await absorverConflitos()) await sincronizar();
   await copiaDiaria();
+  if (gerarRecorrencias()) salvar();
   definirStatus('Dados carregados às ' + horaAgora());
   return true;
 }
@@ -570,6 +617,8 @@ function carregarDemo() {
   modo = 'demo';
   gravarLocal('somorovski-modo', 'demo');
   try { const s = lerLocal(CHAVE); db = s ? normalizarDb(JSON.parse(s)) : exemplo(); } catch (e) { db = exemplo(); }
+  if (!db.lancamentos.length && !db.recorrencias.length) Object.assign(db, exemploFinanceiro(db)); // demonstrações antigas
+  gerarRecorrencias();
   gravarLocal(CHAVE, JSON.stringify(db));
 }
 
@@ -827,7 +876,42 @@ function exemplo() {
     { id: 'z7', processo_id: '', titulo: 'Pagar anuidade da OAB', tipo: 'Administrativo', data: d(20), hora: '', responsavel: 'flavia', status: 'pendente', observacoes: '' },
     { id: 'z8', processo_id: 'p1', titulo: 'Emenda à inicial', tipo: 'Prazo processual', data: d(-60), hora: '', responsavel: 'flavia', status: 'cumprido', observacoes: '' },
   ];
-  return { versao: 1, criado_em: agora, clientes, processos, prazos, excluidos: {} };
+  const base = { versao: 1, criado_em: agora, clientes, processos, prazos, excluidos: {}, config: {} };
+  return { ...base, ...exemploFinanceiro(base) };
+}
+
+/* Financeiro fictício da demonstração, com datas relativas a hoje. */
+function exemploFinanceiro(base) {
+  const h = hoje(), d = (n) => somaDias(h, n), m = mesDe(h);
+  const L = (o) => ({ id: uid(), criado_em: agoraISO(), status: 'pendente', pago_em: '', forma: '', cliente_id: '', processo_id: '', alterado_em: '', ...o });
+  const recorrencias = [
+    { id: 'rc1', tipo: 'receita', categoria: 'Mensalidade', descricao: 'Mensalidade – assessoria jurídica', valor: 3500, dia: 10, inicio: somaMeses(m, -3), fim: '', periodo: 'mensal', cliente_id: 'c3', processo_id: '' },
+    { id: 'rc2', tipo: 'receita', categoria: 'Mensalidade', descricao: 'Mensalidade – 0712345-10.2026.8.07.0001', valor: 400, dia: 5, inicio: somaMeses(m, -2), fim: somaMeses(m, 4), periodo: 'mensal', cliente_id: 'c1', processo_id: 'p1' },
+    { id: 'rd1', tipo: 'despesa', categoria: 'I.A.', descricao: 'Assinatura de I.A.', valor: 110, dia: 15, inicio: somaMeses(m, -3), fim: '', periodo: 'mensal' },
+    { id: 'rd2', tipo: 'despesa', categoria: 'Contador', descricao: 'Honorários do contador', valor: 650, dia: 10, inicio: somaMeses(m, -3), fim: '', periodo: 'mensal' },
+    { id: 'rd3', tipo: 'despesa', categoria: 'Cartão de crédito', descricao: 'Fatura do cartão', valor: 1800, dia: 20, inicio: somaMeses(m, -3), fim: '', periodo: 'mensal' },
+    { id: 'rd4', tipo: 'despesa', categoria: 'OAB', descricao: 'Anuidade OAB – Dra. Flavia', valor: 1100, dia: 31, inicio: somaMeses(m, 2), fim: '', periodo: 'anual' },
+    { id: 'rd5', tipo: 'despesa', categoria: 'OAB', descricao: 'Anuidade OAB – Dr. Pacheco', valor: 1100, dia: 31, inicio: somaMeses(m, 2), fim: '', periodo: 'anual' },
+  ];
+  const lancamentos = [
+    L({ tipo: 'receita', categoria: 'Honorários à vista', descricao: 'Honorários – divórcio consensual', valor: 4000, vencimento: d(-15), status: 'pago', pago_em: d(-15), forma: 'Pix', cliente_id: 'c4', processo_id: 'p4' }),
+    L({ tipo: 'receita', categoria: 'Honorários parcelados', descricao: 'Honorários – auxílio por incapacidade (1/3)', valor: 1500, vencimento: d(-40), status: 'pago', pago_em: d(-38), forma: 'Pix', cliente_id: 'c2', processo_id: 'p2', serie_id: 's1', parcela: '1/3' }),
+    L({ tipo: 'receita', categoria: 'Honorários parcelados', descricao: 'Honorários – auxílio por incapacidade (2/3)', valor: 1500, vencimento: d(-10), cliente_id: 'c2', processo_id: 'p2', serie_id: 's1', parcela: '2/3' }),
+    L({ tipo: 'receita', categoria: 'Honorários parcelados', descricao: 'Honorários – auxílio por incapacidade (3/3)', valor: 1500, vencimento: d(20), cliente_id: 'c2', processo_id: 'p2', serie_id: 's1', parcela: '3/3' }),
+    L({ tipo: 'receita', categoria: 'Honorários de êxito', descricao: 'Êxito de 30% – 0712345-10.2026.8.07.0001', valor: 5550, vencimento: '', status: 'aguardando', cliente_id: 'c1', processo_id: 'p1', percentual: 30, base_exito: 18500 }),
+    L({ tipo: 'receita', categoria: 'Sucumbência', descricao: 'Honorários de sucumbência – reclamação trabalhista', valor: '', vencimento: '', status: 'aguardando', cliente_id: 'c5', processo_id: 'p5' }),
+    L({ tipo: 'despesa', categoria: 'Despesas de clientes', descricao: 'Cópia integral do processo administrativo', valor: 120, vencimento: d(-12), status: 'pago', pago_em: d(-12), forma: 'Cartão', cliente_id: 'c2', processo_id: 'p2', reembolsavel: true, id: 'dc1' }),
+    L({ tipo: 'receita', categoria: 'Reembolso de despesas', descricao: 'Reembolso: cópia integral do processo administrativo', valor: 120, vencimento: d(-2), cliente_id: 'c2', processo_id: 'p2', reembolso_de: 'dc1' }),
+    L({ tipo: 'despesa', categoria: 'Impostos', descricao: 'DAS – Simples Nacional', valor: 780, vencimento: diaNoMes(m, 20) }),
+    ...Array.from({ length: 12 }, (_, k) => L({ tipo: 'despesa', categoria: 'Empréstimos', descricao: `Capital de giro (${k + 1}/12)`, valor: 1250, vencimento: diaNoMes(somaMeses(m, k - 4), 25), serie_id: 'emp1', parcela: `${k + 1}/12`, ...(k < 4 ? { status: 'pago', pago_em: diaNoMes(somaMeses(m, k - 4), 25), forma: 'Débito automático' } : {}) })),
+  ];
+  const d0 = { ...base, lancamentos, recorrencias, excluidos: base.excluidos || {} };
+  gerarRecorrencias(d0);
+  // Na demonstração, o que já venceu está pago — exceto a mensalidade do mês passado da construtora.
+  for (const l of d0.lancamentos) {
+    if (l.recorrencia_id && l.vencimento < h && !(l.recorrencia_id === 'rc1' && l.competencia === somaMeses(m, -1))) Object.assign(l, { status: 'pago', pago_em: l.vencimento, forma: 'Pix' });
+  }
+  return { lancamentos: d0.lancamentos, recorrencias };
 }
 
 /* ================= Consultas ================= */
@@ -882,6 +966,7 @@ function vPainel() {
   const nHoje = pend.filter((p) => diasAte(p.data) === 0).length;
   const nSemana = pend.filter((p) => { const n = diasAte(p.data); return n > 0 && n <= 7; }).length;
   const nAtivos = db.processos.filter((p) => p.status === 'ativo' || p.status === 'aguardando').length;
+  const valorAtraso = soma(db.lancamentos.filter((l) => l.tipo === 'receita' && situacao(l) === 'atrasado'));
   const proximos = pend.filter((p) => diasAte(p.data) <= 7);
   const andamentos = db.processos.flatMap((p) => (p.andamentos || []).map((a) => ({ ...a, proc: p })))
     .sort((a, b) => b.data.localeCompare(a.data)).slice(0, 6);
@@ -895,6 +980,7 @@ function vPainel() {
     <a class="tile" href="#/prazos"><span class="num">${nSemana}</span><span class="rot">nos próximos 7 dias</span></a>
     <a class="tile" href="#/processos"><span class="num">${nAtivos}</span><span class="rot">processos em andamento</span></a>
     <a class="tile" href="#/clientes"><span class="num">${db.clientes.length}</span><span class="rot">clientes</span></a>
+    ${valorAtraso ? `<a class="tile tile-moeda erro" href="#/financeiro/atrasos"><span class="num">${fmtMoeda(valorAtraso)}</span><span class="rot">em honorários atrasados</span></a>` : ''}
   </div>
   <div class="duas">
     <section class="cartao">
@@ -983,6 +1069,7 @@ function vCliente(id) {
     ['Profissão', c.profissao], ['Telefone', fmtTel(c.telefone)], ['E-mail', c.email], ['Endereço', endereco.replace(/^ – /, '')],
   ])}
   ${c.observacoes ? `<section class="cartao"><h2>Observações</h2><p class="texto-longo">${esc(c.observacoes)}</p></section>` : ''}
+  ${finCliente(c)}
   <div class="duas">
     <section class="cartao">
       <div class="cab-cartao"><h2>Processos</h2><button type="button" class="btn btn-pq" data-acao="novo-processo" data-cliente="${esc(c.id)}">+ Novo processo</button></div>
@@ -998,7 +1085,8 @@ function vCliente(id) {
   </div>
   <section class="cartao zona-perigo" style="margin-top:20px">
     <h2>Excluir cliente</h2>
-    ${procs.length ? `<p class="dica">Para excluir este cliente, exclua antes os ${procs.length} processo(s) vinculados a ele.</p>`
+    ${procs.length || db.lancamentos.some((l) => l.cliente_id === c.id) || db.recorrencias.some((r) => r.cliente_id === c.id)
+      ? `<p class="dica">Este cliente tem ${procs.length ? procs.length + ' processo(s)' : ''}${procs.length && db.lancamentos.some((l) => l.cliente_id === c.id) ? ' e ' : ''}${db.lancamentos.some((l) => l.cliente_id === c.id) || db.recorrencias.some((r) => r.cliente_id === c.id) ? 'lançamentos financeiros' : ''} vinculados. Para excluí-lo, exclua antes esses registros.</p>`
       : `<p class="dica">A exclusão é definitiva.</p><button type="button" class="btn btn-perigo btn-pq" data-acao="excluir-cliente" data-id="${esc(c.id)}">Excluir cliente</button>`}
   </section>`;
 }
@@ -1158,6 +1246,251 @@ function vSemSuporte() {
   </div>`;
 }
 
+/* ---------- Financeiro ---------- */
+const CAT_RECEITA = ['Honorários à vista', 'Honorários parcelados', 'Mensalidade', 'Honorários de êxito', 'Sucumbência', 'Reembolso de despesas', 'Consulta', 'Outras receitas'];
+const CAT_DESPESA = ['I.A.', 'OAB', 'Contador', 'Cartão de crédito', 'Empréstimos', 'Impostos', 'Despesas de clientes', 'Aluguel e condomínio', 'Sistemas e internet', 'Outras despesas'];
+const FORMAS = ['Pix', 'Transferência', 'Boleto', 'Cartão', 'Dinheiro', 'Débito automático'];
+const HORIZONTE_MESES = 2; // mensalidades e despesas fixas são lançadas até 2 meses à frente
+const fin = { mes: '', status: 'abertos', busca: '', mesFiltro: '' };
+const lancamento = (id) => db.lancamentos.find((l) => l.id === id);
+const recorrencia = (id) => db.recorrencias.find((r) => r.id === id);
+const round2 = (n) => Math.round(n * 100) / 100;
+const num = (v) => Number(v) || 0;
+const soma = (lista) => round2(lista.reduce((s, l) => s + num(l.valor), 0));
+const mesDe = (iso) => String(iso || '').slice(0, 7);
+function somaMeses(ym, n) { const [a, m] = ym.split('-').map(Number); const d = new Date(a, m - 1 + n, 1); return `${d.getFullYear()}-${z2(d.getMonth() + 1)}`; }
+function diaNoMes(ym, dia) { const [a, m] = ym.split('-').map(Number); return `${ym}-${z2(Math.min(Number(dia) || 1, new Date(a, m, 0).getDate()))}`; }
+function fmtMes(ym) { const [a, m] = ym.split('-').map(Number); return `${MESES[m - 1]} de ${a}`; }
+function fmtMesCurto(ym) { const [a, m] = ym.split('-').map(Number); return `${MESES_CURTOS[m - 1]}/${String(a).slice(2)}`; }
+
+function situacao(l) {
+  if (l.status === 'pago') return 'pago';
+  if (l.status === 'aguardando' || !l.vencimento) return 'aguardando';
+  return l.vencimento < hoje() ? 'atrasado' : 'pendente';
+}
+function seloSit(l) {
+  const s = situacao(l);
+  const r = { pago: l.tipo === 'receita' ? 'Recebido' : 'Pago', pendente: 'A vencer', atrasado: 'Em atraso', aguardando: 'Aguarda resultado' }[s];
+  return `<span class="selo selo-${s}">${r}</span>`;
+}
+
+/* Lança as mensalidades e despesas fixas até o horizonte. O número de cada
+   lançamento é previsível (recorrência + mês), então os dois computadores
+   geram o mesmo lançamento sem duplicar; um lançamento excluído não volta. */
+function gerarRecorrencias(d = db) {
+  const limite = somaMeses(mesDe(hoje()), HORIZONTE_MESES);
+  const existentes = new Set(d.lancamentos.map((l) => l.id));
+  let criados = 0;
+  for (const r of d.recorrencias) {
+    if (!r.inicio) continue;
+    const fim = r.fim && r.fim < limite ? r.fim : limite;
+    for (let ym = r.inicio; ym <= fim; ym = somaMeses(ym, r.periodo === 'anual' ? 12 : 1)) {
+      const id = `r-${r.id}-${ym}`;
+      if (existentes.has(id) || (d.excluidos && d.excluidos[id])) continue;
+      d.lancamentos.push({ id, tipo: r.tipo, categoria: r.categoria, descricao: r.descricao, valor: r.valor, vencimento: diaNoMes(ym, r.dia), status: 'pendente', pago_em: '', forma: '', cliente_id: r.cliente_id || '', processo_id: r.processo_id || '', recorrencia_id: r.id, competencia: ym, criado_em: agoraISO(), alterado_em: '' });
+      existentes.add(id);
+      criados++;
+    }
+  }
+  return criados;
+}
+
+function linhaLanc(l, { mostrarCliente = true } = {}) {
+  const sit = situacao(l), c = l.cliente_id && cliente(l.cliente_id);
+  const sub = [mostrarCliente && c ? c.nome : '', l.categoria, l.parcela ? 'parcela ' + l.parcela : '', l.recorrencia_id ? (recorrencia(l.recorrencia_id) || {}).periodo === 'anual' ? 'anual' : 'mensal' : ''].filter(Boolean).join(' · ');
+  const quando = sit === 'pago' ? `${l.tipo === 'receita' ? 'Recebido' : 'Pago'} em ${fmtData(l.pago_em || l.vencimento)}${l.forma ? ' · ' + esc(l.forma) : ''}`
+    : sit === 'aguardando' ? 'Sem data' : `Vence ${fmtData(l.vencimento)}`;
+  const valor = l.valor !== '' && l.valor != null ? fmtMoeda(l.valor) : 'a apurar';
+  return `<div class="lanc ${sit}">
+    <button type="button" class="lanc-corpo" data-acao="editar-lanc" data-id="${esc(l.id)}"><span class="li-titulo">${esc(l.descricao)}</span><span class="li-sub">${esc(sub)}</span></button>
+    <span class="lanc-dir"><span class="valor ${l.tipo}">${l.tipo === 'despesa' ? '− ' : ''}${valor}</span><span class="li-sub">${quando} ${seloSit(l)}</span></span>
+    ${sit === 'pendente' || sit === 'atrasado' ? `<button type="button" class="btn btn-sec btn-pq" data-acao="quitar" data-id="${esc(l.id)}">${l.tipo === 'receita' ? 'Recebido' : 'Pago'}</button>` : '<span></span>'}
+  </div>`;
+}
+function listaLancHTML(lista, opts) {
+  return lista.length ? `<div class="lista-cartao">${lista.map((l) => linhaLanc(l, opts)).join('')}</div>` : '<p class="vazio">Nenhum lançamento.</p>';
+}
+const ordVenc = (a, b) => (a.vencimento || '9999').localeCompare(b.vencimento || '9999');
+
+function atrasosPorCliente() {
+  const grupos = new Map();
+  for (const l of db.lancamentos) {
+    if (l.tipo !== 'receita' || situacao(l) !== 'atrasado') continue;
+    const k = l.cliente_id || '';
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(l);
+  }
+  return [...grupos.entries()].map(([cid, itens]) => ({ cliente: cliente(cid), itens: itens.sort(ordVenc), total: soma(itens), dias: -diasAte(itens.sort(ordVenc)[0].vencimento) }))
+    .sort((a, b) => b.total - a.total);
+}
+function msgCobranca(c, itens) {
+  const primeiro = c && c.tipo !== 'PJ' ? c.nome.split(' ')[0] : '';
+  return `Olá${primeiro ? ', ' + primeiro : ''}! Tudo bem? Passando para lembrar que consta em aberto:\n` +
+    itens.map((l) => `• ${l.descricao} – venc. ${fmtData(l.vencimento)} – ${fmtMoeda(l.valor)}`).join('\n') +
+    `\nTotal: ${fmtMoeda(soma(itens))}.\nSe já tiver feito o pagamento, por favor desconsidere e me envie o comprovante. Qualquer dúvida, estou à disposição.\n${nomeUsuario(usuarioAtual)} – Somorovski Advocacia`;
+}
+
+const ABAS_FIN = [['', 'Resumo do mês'], ['receber', 'A receber'], ['pagar', 'A pagar'], ['atrasos', 'Em atraso'], ['recorrentes', 'Mensalidades e fixas']];
+function vFinanceiro(aba) {
+  if (!fin.mes) fin.mes = mesDe(hoje());
+  const nAtraso = atrasosPorCliente().length;
+  const corpo = aba === 'receber' ? finLista('receita') : aba === 'pagar' ? finLista('despesa') : aba === 'atrasos' ? finAtrasos() : aba === 'recorrentes' ? finRecorrentes() : finResumo();
+  return `
+  <div class="cabecalho"><h1>Financeiro</h1>
+    <div class="acoes"><button type="button" class="btn" data-acao="novo-honorario">+ Honorários</button><button type="button" class="btn btn-sec" data-acao="novo-lanc" data-tipo="receita">+ Receita</button><button type="button" class="btn btn-sec" data-acao="novo-lanc" data-tipo="despesa">+ Despesa</button></div>
+  </div>
+  <nav class="abas">${ABAS_FIN.map(([r, n]) => `<a href="#/financeiro${r ? '/' + r : ''}" class="${(aba || '') === r ? 'ativo' : ''}">${n}${r === 'atrasos' && nAtraso ? ` <span class="contagem">${nAtraso}</span>` : ''}</a>`).join('')}</nav>
+  ${corpo}`;
+}
+
+function finResumo() {
+  const m = fin.mes, H = hoje();
+  const L = db.lancamentos;
+  const pagosNoMes = (tipo) => L.filter((l) => l.tipo === tipo && l.status === 'pago' && mesDe(l.pago_em || l.vencimento) === m);
+  const abertosNoMes = (tipo) => L.filter((l) => l.tipo === tipo && l.status !== 'pago' && l.status !== 'aguardando' && mesDe(l.vencimento) === m);
+  const recebido = soma(pagosNoMes('receita')), pago = soma(pagosNoMes('despesa'));
+  const aReceber = soma(abertosNoMes('receita')), aPagar = soma(abertosNoMes('despesa'));
+  const atrasado = soma(L.filter((l) => l.tipo === 'receita' && situacao(l) === 'atrasado'));
+  const despAtrasadas = soma(L.filter((l) => l.tipo === 'despesa' && situacao(l) === 'atrasado'));
+  const tile = (valor, rot, cls = '', href = '') => `<${href ? `a href="${href}"` : 'div'} class="tile tile-moeda ${cls}"><span class="num">${fmtMoeda(valor)}</span><span class="rot">${rot}</span></${href ? 'a' : 'div'}>`;
+
+  const porCategoria = (tipo, cats) => {
+    const linhas = cats.map((cat) => {
+      const doMes = L.filter((l) => l.tipo === tipo && l.categoria === cat && l.status !== 'aguardando' && mesDe(l.status === 'pago' ? l.pago_em || l.vencimento : l.vencimento) === m);
+      return [cat, soma(doMes), soma(doMes.filter((l) => l.status === 'pago'))];
+    }).filter(([, prev]) => prev);
+    const tot = linhas.reduce((s, [, p]) => s + p, 0);
+    if (!linhas.length) return '<p class="vazio">Nada neste mês.</p>';
+    return `<table class="tabela compacta"><thead><tr><th>Categoria</th><th class="dir">Previsto</th><th class="dir">${tipo === 'receita' ? 'Recebido' : 'Pago'}</th></tr></thead><tbody>
+      ${linhas.map(([c, p, r]) => `<tr><td>${esc(c)}<span class="barra"><span style="width:${tot ? Math.round(p / tot * 100) : 0}%"></span></span></td><td class="dir">${fmtMoeda(p)}</td><td class="dir">${fmtMoeda(r)}</td></tr>`).join('')}
+    </tbody></table>`;
+  };
+
+  // Previsão dos próximos 6 meses (o que ainda falta receber e pagar)
+  const atual = mesDe(H);
+  const proximos = Array.from({ length: 6 }, (_, i) => somaMeses(atual, i)).map((ym) => {
+    const rec = soma(L.filter((l) => l.tipo === 'receita' && l.status !== 'pago' && l.status !== 'aguardando' && mesDe(l.vencimento) === ym));
+    const des = soma(L.filter((l) => l.tipo === 'despesa' && l.status !== 'pago' && l.status !== 'aguardando' && mesDe(l.vencimento) === ym));
+    return [ym, rec, des];
+  });
+  const doMes = L.filter((l) => l.status !== 'aguardando' && (mesDe(l.status === 'pago' ? l.pago_em || l.vencimento : l.vencimento) === m))
+    .sort((a, b) => (a.status === 'pago' ? a.pago_em || a.vencimento : a.vencimento).localeCompare(b.status === 'pago' ? b.pago_em || b.vencimento : b.vencimento));
+
+  return `
+  <div class="agenda-barra">
+    <button type="button" class="btn btn-sec btn-pq" data-acao="fin-mes" data-valor="-1" aria-label="Mês anterior">‹</button>
+    <button type="button" class="btn btn-sec btn-pq" data-acao="fin-mes" data-valor="0">Este mês</button>
+    <button type="button" class="btn btn-sec btn-pq" data-acao="fin-mes" data-valor="1" aria-label="Próximo mês">›</button>
+    <span class="periodo">${esc(fmtMes(m))}</span>
+  </div>
+  <div class="tiles">
+    ${tile(recebido, 'recebido no mês', 'ok')}
+    ${tile(aReceber, m < atual ? 'ficou sem receber no mês' : 'ainda a receber no mês')}
+    ${tile(pago, 'pago no mês')}
+    ${tile(aPagar, m < atual ? 'ficou sem pagar no mês' : 'ainda a pagar no mês', aPagar && m <= atual ? 'atencao' : '')}
+    ${tile(round2(recebido - pago), 'saldo do mês (recebido − pago)', recebido - pago < 0 ? 'erro' : '')}
+    ${tile(round2(recebido + aReceber - pago - aPagar), 'saldo previsto do mês', recebido + aReceber - pago - aPagar < 0 ? 'erro' : '')}
+  </div>
+  ${atrasado ? `<a class="alerta erro" href="#/financeiro/atrasos">${fmtMoeda(atrasado)} em honorários atrasados (${atrasosPorCliente().length} cliente${atrasosPorCliente().length > 1 ? 's' : ''}) → ver e cobrar</a>` : ''}
+  ${despAtrasadas ? `<a class="alerta atencao" href="#/financeiro/pagar">${fmtMoeda(despAtrasadas)} em contas vencidas e não marcadas como pagas → conferir</a>` : ''}
+  <div class="duas iguais">
+    <section class="cartao"><h2>Receitas do mês</h2>${porCategoria('receita', CAT_RECEITA)}</section>
+    <section class="cartao"><h2>Despesas do mês</h2>${porCategoria('despesa', CAT_DESPESA)}</section>
+  </div>
+  <section class="cartao" style="margin-top:20px">
+    <h2>Próximos meses</h2>
+    <p class="dica">O que ainda está em aberto para receber e pagar (inclui mensalidades e despesas fixas já lançadas; êxito e sucumbência ficam de fora até terem data).</p>
+    <div class="tabela-rolagem"><table class="tabela compacta"><thead><tr><th>Mês</th><th class="dir">A receber</th><th class="dir">A pagar</th><th class="dir">Diferença</th></tr></thead><tbody>
+      ${proximos.map(([ym, r, d]) => `<tr><td>${esc(fmtMes(ym))}</td><td class="dir">${fmtMoeda(r)}</td><td class="dir">${fmtMoeda(d)}</td><td class="dir ${r - d < 0 ? 'perigo' : ''}">${fmtMoeda(round2(r - d))}</td></tr>`).join('')}
+    </tbody></table></div>
+  </section>
+  <section class="cartao">
+    <h2>Lançamentos de ${esc(fmtMes(m))}</h2>
+    ${listaLancHTML(doMes)}
+  </section>`;
+}
+
+function filtrarLancs(tipo) {
+  const q = normal(fin.busca);
+  let lista = db.lancamentos.filter((l) => l.tipo === tipo);
+  if (fin.status === 'abertos') lista = lista.filter((l) => l.status !== 'pago');
+  else if (fin.status === 'pagos') lista = lista.filter((l) => l.status === 'pago');
+  if (fin.mesFiltro) lista = lista.filter((l) => mesDe(l.status === 'pago' ? l.pago_em || l.vencimento : l.vencimento) === fin.mesFiltro);
+  if (fin.status === 'abertos' && !fin.mesFiltro) lista = lista.filter((l) => situacao(l) !== 'pendente' || mesDe(l.vencimento) <= somaMeses(mesDe(hoje()), HORIZONTE_MESES));
+  if (q) lista = lista.filter((l) => { const c = cliente(l.cliente_id); return [l.descricao, l.categoria, c && c.nome].some((v) => normal(v).includes(q)); });
+  lista.sort(ordVenc);
+  if (fin.status === 'pagos') lista.reverse();
+  return lista;
+}
+function finLista(tipo) {
+  const chip = (v, r) => `<button type="button" class="chip ${fin.status === v ? 'ativo' : ''}" data-acao="fin-status" data-valor="${v}">${r}</button>`;
+  const atual = mesDe(hoje());
+  const meses = Array.from({ length: 19 }, (_, i) => somaMeses(atual, 6 - i));
+  const lista = filtrarLancs(tipo);
+  const abertos = lista.filter((l) => l.status !== 'pago');
+  return `
+  <div class="chips">
+    ${chip('abertos', 'Em aberto')}${chip('pagos', tipo === 'receita' ? 'Recebidos' : 'Pagos')}${chip('todos', 'Todos')}
+    <select data-acao-fin="mesFiltro" aria-label="Mês"><option value="">Todos os meses</option>${meses.map((ym) => `<option value="${ym}" ${fin.mesFiltro === ym ? 'selected' : ''}>${esc(fmtMes(ym))}</option>`).join('')}</select>
+  </div>
+  <div class="busca"><input type="search" data-busca="finBusca" data-tipo="${tipo}" placeholder="Buscar por cliente, descrição ou categoria" value="${esc(fin.busca)}" aria-label="Buscar lançamentos"></div>
+  ${abertos.length ? `<p class="dica">Em aberto nesta lista: <strong>${fmtMoeda(soma(abertos))}</strong>${fin.status === 'abertos' && !fin.mesFiltro ? ` (mostrando até ${esc(fmtMes(somaMeses(atual, HORIZONTE_MESES)))})` : ''}</p>` : ''}
+  <div id="lista">${listaLancHTML(lista)}</div>`;
+}
+
+function finAtrasos() {
+  const grupos = atrasosPorCliente();
+  if (!grupos.length) return '<section class="cartao"><p>Nenhum honorário em atraso. 🎉</p></section>';
+  return `
+  <p class="sub">Total em atraso: <strong>${fmtMoeda(grupos.reduce((s, g) => s + g.total, 0))}</strong> · ${grupos.length} cliente${grupos.length > 1 ? 's' : ''}</p>
+  ${grupos.map((g) => {
+    const tel = g.cliente ? soDigitos(g.cliente.telefone) : '';
+    return `<section class="cartao atraso">
+      <div class="cab-cartao">
+        <div><h2>${g.cliente ? `<a href="#/clientes/${esc(g.cliente.id)}">${esc(g.cliente.nome)}</a>` : 'Sem cliente'}</h2>
+        <span class="li-sub">${fmtMoeda(g.total)} em atraso · o mais antigo venceu há ${g.dias} dia${g.dias > 1 ? 's' : ''}</span></div>
+        ${tel.length >= 10 ? `<a class="btn btn-whats btn-pq" target="_blank" rel="noopener" href="https://wa.me/55${tel}?text=${encodeURIComponent(msgCobranca(g.cliente, g.itens))}">Cobrar pelo WhatsApp</a>` : ''}
+      </div>
+      ${listaLancHTML(g.itens, { mostrarCliente: false })}
+    </section>`;
+  }).join('')}`;
+}
+
+function finRecorrentes() {
+  const bloco = (tipo, titulo) => {
+    const lista = db.recorrencias.filter((r) => r.tipo === tipo).sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR'));
+    const ativa = (r) => !r.fim || r.fim >= mesDe(hoje());
+    return `<section class="cartao"><h2>${titulo}</h2>
+      ${lista.length ? `<div class="lista-cartao">${lista.map((r) => {
+        const c = r.cliente_id && cliente(r.cliente_id);
+        return `<div class="lanc ${ativa(r) ? '' : 'pago'}">
+          <button type="button" class="lanc-corpo" data-acao="editar-rec" data-id="${esc(r.id)}"><span class="li-titulo">${esc(r.descricao)}${c ? ' · ' + esc(c.nome) : ''}</span>
+          <span class="li-sub">${esc(r.categoria)} · ${r.periodo === 'anual' ? 'todo ano' : 'todo mês'}, dia ${esc(r.dia)} · desde ${esc(fmtMesCurto(r.inicio))}${r.fim ? ' até ' + esc(fmtMesCurto(r.fim)) : ''}</span></button>
+          <span class="lanc-dir"><span class="valor ${tipo}">${fmtMoeda(r.valor)}</span><span class="li-sub">${ativa(r) ? '<span class="selo selo-pendente">Ativa</span>' : '<span class="selo selo-encerrado">Encerrada</span>'}</span></span>
+          <button type="button" class="btn btn-sec btn-pq" data-acao="editar-rec" data-id="${esc(r.id)}">Editar</button>
+        </div>`;
+      }).join('')}</div>` : '<p class="vazio">Nenhuma.</p>'}
+    </section>`;
+  };
+  return `<p class="dica">O app lança cada mensalidade e despesa fixa automaticamente, até ${esc(fmtMes(somaMeses(mesDe(hoje()), HORIZONTE_MESES)))}. Para mudar o valor ou encerrar, clique nela.</p>
+  ${bloco('receita', 'Mensalidades de clientes')}${bloco('despesa', 'Despesas fixas')}`;
+}
+
+/* Resumo financeiro na ficha do cliente */
+function finCliente(c) {
+  const ls = db.lancamentos.filter((l) => l.cliente_id === c.id && l.tipo === 'receita');
+  const abertos = ls.filter((l) => l.status !== 'pago').sort(ordVenc);
+  const atrasados = abertos.filter((l) => situacao(l) === 'atrasado');
+  const recs = db.recorrencias.filter((r) => r.cliente_id === c.id && r.tipo === 'receita' && (!r.fim || r.fim >= mesDe(hoje())));
+  const recebido = soma(ls.filter((l) => l.status === 'pago'));
+  return `<section class="cartao">
+    <div class="cab-cartao"><h2>Financeiro</h2><button type="button" class="btn btn-pq" data-acao="novo-honorario" data-cliente="${esc(c.id)}">+ Honorários</button></div>
+    <p class="li-sub">Já recebido: <strong>${fmtMoeda(recebido)}</strong> · Em aberto: <strong>${fmtMoeda(soma(abertos))}</strong>${atrasados.length ? ` · <span class="perigo"><strong>${fmtMoeda(soma(atrasados))} em atraso</strong></span>` : ''}${recs.length ? ` · Mensalidade: ${recs.map((r) => fmtMoeda(r.valor)).join(' + ')}` : ''}</p>
+    ${abertos.length ? listaLancHTML(abertos.slice(0, 8), { mostrarCliente: false }) : '<p class="vazio">Nada em aberto.</p>'}
+    ${abertos.length > 8 ? `<p><a href="#/financeiro/receber" data-acao="fin-buscar" data-texto="${esc(c.nome)}">Ver todos os ${abertos.length} lançamentos em aberto →</a></p>` : ''}
+  </section>`;
+}
+
 /* ---------- Agenda ---------- */
 const agenda = { visao: 'semana', ref: hoje(), resp: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -1299,11 +1632,29 @@ function campoHTML(c, v) {
   const val = v[c.n] ?? c.padrao ?? '';
   const req = c.req ? ' required' : '';
   let ctrl;
-  if (c.t === 'checkbox') return `<label class="check largo"><input type="checkbox" name="${c.n}" value="1"${val ? ' checked' : ''}> <span>${esc(c.r)}</span></label>`;
+  const se = c.se ? ` data-se="${esc(c.se)}"` : '';
+  if (c.t === 'checkbox') return `<label class="caixa largo"${se}><input type="checkbox" name="${c.n}" value="1"${val ? ' checked' : ''}> <span>${esc(c.r)}</span></label>`;
+  if (c.t === 'nota') return `<p class="dica largo"${se}>${esc(c.r)}</p>`;
   if (c.t === 'select') ctrl = `<select name="${c.n}"${req}>${opcoesHTML(c.op, val, c.vazio)}</select>`;
   else if (c.t === 'textarea') ctrl = `<textarea name="${c.n}" rows="${c.rows || 3}"${req} maxlength="5000">${esc(val)}</textarea>`;
   else ctrl = `<input name="${c.n}" type="${c.t || 'text'}" value="${esc(val)}"${req} ${c.attrs || ''}>`;
-  return `<label class="${c.largo ? 'largo' : ''}">${esc(c.r)}${c.req ? ' <small>(obrigatório)</small>' : ''}${ctrl}</label>`;
+  return `<label class="${c.largo ? 'largo' : ''}"${se}>${esc(c.r)}${c.req ? ' <small>(obrigatório)</small>' : ''}${c.dica ? ` <small>${esc(c.dica)}</small>` : ''}${ctrl}</label>`;
+}
+/* Mostra ou esconde campos conforme outras escolhas do formulário.
+   data-se="forma=avista|parcelado" ou data-se="tem_mensalidade" (caixa marcada). */
+function aplicarCondicoes(raiz) {
+  raiz.querySelectorAll('[data-se]').forEach((el) => {
+    const regra = el.dataset.se;
+    const ok = regra.split('&').every((parte) => {
+      const [campo, valores] = parte.split('=');
+      const ctrl = raiz.querySelector(`[name="${campo}"]`);
+      if (!ctrl) return false;
+      if (ctrl.type === 'checkbox') return ctrl.checked;
+      return valores.split('|').includes(ctrl.value);
+    });
+    el.hidden = !ok;
+    el.querySelectorAll('input, select, textarea').forEach((i) => { i.disabled = !ok; });
+  });
 }
 
 let aoEnviarModal = null;
@@ -1313,6 +1664,7 @@ function abrirForm({ titulo, secoes, valores = {}, aoSalvar, excluir }) {
   $('#modal-rodape').innerHTML = `${excluir ? '<button type="button" class="btn btn-link perigo esq" data-acao="excluir-modal">Excluir</button>' : ''}
     <button type="button" class="btn btn-sec" data-acao="fechar-modal">Cancelar</button><button type="submit" class="btn">Salvar</button>`;
   aoEnviarModal = { aoSalvar, excluir };
+  aplicarCondicoes($('#modal-corpo'));
   const m = $('#modal');
   if (m.showModal) m.showModal(); else m.setAttribute('open', '');
   const primeiro = $('#modal-corpo input, #modal-corpo select, #modal-corpo textarea');
@@ -1320,6 +1672,7 @@ function abrirForm({ titulo, secoes, valores = {}, aoSalvar, excluir }) {
 }
 function fecharModal() { const m = $('#modal'); if (m.close) m.close(); else m.removeAttribute('open'); aoEnviarModal = null; if (renderPendente) render(); }
 
+$('#modal-form').addEventListener('change', () => aplicarCondicoes($('#modal-corpo')));
 $('#modal-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target;
@@ -1427,10 +1780,196 @@ function formPrazo(id, processoId, data) {
   });
 }
 
+/* ---------- Formulários do financeiro ---------- */
+const opcoesClientes = () => db.clientes.slice().sort(ordNome).map((c) => [c.id, c.nome]);
+const opcoesProcessos = () => db.processos.slice().sort((a, b) => rotuloProcesso(a).localeCompare(rotuloProcesso(b), 'pt-BR')).map((p) => [p.id, rotuloProcesso(p)]);
+const novoLanc = (dados) => tocar({ id: uid(), criado_em: agoraISO(), criado_por: usuarioAtual, status: 'pendente', pago_em: '', forma: '', cliente_id: '', processo_id: '', ...dados });
+function diaDe(iso) { return Number(iso.slice(8, 10)); }
+function mesmaDataMesesDepois(iso, n) { return diaNoMes(somaMeses(mesDe(iso), n), diaDe(iso)); }
+
+function formHonorarios(clienteId) {
+  if (!db.clientes.length) { toast('Cadastre um cliente primeiro.'); return; }
+  const H = hoje();
+  abrirForm({
+    titulo: 'Novos honorários',
+    valores: { cliente_id: clienteId || '', forma: 'avista', venc_avista: H, venc_entrada: H, parcelas: 3, venc_parcela1: somaDias(H, 30), dia_mensal: 10, inicio_mensal: mesDe(H) },
+    secoes: [
+      { campos: [
+        { n: 'cliente_id', r: 'Cliente', t: 'select', req: true, op: opcoesClientes() },
+        { n: 'processo_id', r: 'Processo', t: 'select', vazio: 'Sem processo específico', op: opcoesProcessos() },
+      ] },
+      { legenda: 'Honorários contratuais', campos: [
+        { n: 'forma', r: 'Forma', t: 'select', vazio: false, op: [['avista', 'À vista'], ['parcelado', 'Parcelado'], ['exito', 'Êxito (percentual)'], ['nenhum', 'Nenhum (só mensalidade e/ou sucumbência)']] },
+        { n: 'valor_avista', r: 'Valor (R$)', t: 'number', attrs: 'min="0" step="0.01" required', se: 'forma=avista' },
+        { n: 'venc_avista', r: 'Vencimento', t: 'date', attrs: 'required', se: 'forma=avista' },
+        { n: 'ja_pago', r: 'Já foi pago', t: 'checkbox', se: 'forma=avista' },
+        { n: 'valor_total', r: 'Valor total (R$)', t: 'number', attrs: 'min="0" step="0.01" required', se: 'forma=parcelado' },
+        { n: 'entrada', r: 'Entrada (R$)', dica: '(opcional)', t: 'number', attrs: 'min="0" step="0.01"', se: 'forma=parcelado' },
+        { n: 'venc_entrada', r: 'Vencimento da entrada', t: 'date', se: 'forma=parcelado' },
+        { n: 'parcelas', r: 'Número de parcelas', dica: '(sem contar a entrada)', t: 'number', attrs: 'min="1" max="120" step="1" required', se: 'forma=parcelado' },
+        { n: 'venc_parcela1', r: 'Vencimento da 1ª parcela', dica: '(as demais, no mesmo dia dos meses seguintes)', t: 'date', attrs: 'required', se: 'forma=parcelado' },
+        { n: 'percentual', r: 'Percentual do êxito (%)', t: 'number', attrs: 'min="0" max="100" step="0.1" required', se: 'forma=exito' },
+        { n: 'base_exito', r: 'Proveito econômico estimado (R$)', dica: '(opcional, para estimar o valor)', t: 'number', attrs: 'min="0" step="0.01"', se: 'forma=exito' },
+        { n: 'nota_exito', r: 'O êxito fica como “aguarda resultado”, sem data. Quando o processo terminar, abra o lançamento e informe o valor e a data.', t: 'nota', se: 'forma=exito' },
+      ] },
+      { legenda: 'Mensalidade', campos: [
+        { n: 'tem_mensalidade', r: 'Este cliente também paga mensalidade', t: 'checkbox' },
+        { n: 'valor_mensal', r: 'Valor mensal (R$)', t: 'number', attrs: 'min="0" step="0.01" required', se: 'tem_mensalidade' },
+        { n: 'dia_mensal', r: 'Dia do vencimento', t: 'number', attrs: 'min="1" max="31" step="1" required', se: 'tem_mensalidade' },
+        { n: 'inicio_mensal', r: 'Primeiro mês', t: 'month', attrs: 'required', se: 'tem_mensalidade' },
+        { n: 'fim_mensal', r: 'Último mês', dica: '(deixe vazio se não tiver prazo)', t: 'month', se: 'tem_mensalidade' },
+      ] },
+      { legenda: 'Sucumbência', campos: [
+        { n: 'tem_sucumbencia', r: 'Registrar sucumbência a receber neste processo', t: 'checkbox' },
+        { n: 'valor_sucumbencia', r: 'Valor estimado (R$)', dica: '(opcional)', t: 'number', attrs: 'min="0" step="0.01"', se: 'tem_sucumbencia' },
+      ] },
+      { campos: [{ n: 'observacoes', r: 'Observações', t: 'textarea', largo: true, rows: 2 }] },
+    ],
+    aoSalvar: (d) => {
+      const proc = d.processo_id && processo(d.processo_id);
+      const ref = proc ? ` – ${proc.numero || proc.acao || 'processo'}` : '';
+      const base = { tipo: 'receita', cliente_id: d.cliente_id, processo_id: d.processo_id || '', observacoes: d.observacoes || '' };
+      const novos = [];
+      if (d.forma === 'avista') {
+        novos.push(novoLanc({ ...base, categoria: 'Honorários à vista', descricao: 'Honorários' + ref, valor: num(d.valor_avista), vencimento: d.venc_avista, status: d.ja_pago ? 'pago' : 'pendente', pago_em: d.ja_pago ? d.venc_avista : '' }));
+      } else if (d.forma === 'parcelado') {
+        const total = num(d.valor_total), entrada = num(d.entrada), n = Math.max(1, Math.round(num(d.parcelas)));
+        if (entrada >= total) { alert('A entrada precisa ser menor que o valor total.'); return false; }
+        const serie = uid(), valorParc = round2((total - entrada) / n);
+        if (entrada) novos.push(novoLanc({ ...base, serie_id: serie, categoria: 'Honorários parcelados', descricao: 'Entrada dos honorários' + ref, valor: entrada, vencimento: d.venc_entrada || hoje(), parcela: 'entrada' }));
+        for (let k = 0; k < n; k++) {
+          const valor = k === n - 1 ? round2(total - entrada - valorParc * (n - 1)) : valorParc;
+          novos.push(novoLanc({ ...base, serie_id: serie, categoria: 'Honorários parcelados', descricao: `Honorários${ref} (${k + 1}/${n})`, valor, vencimento: mesmaDataMesesDepois(d.venc_parcela1, k), parcela: `${k + 1}/${n}` }));
+        }
+      } else if (d.forma === 'exito') {
+        const pct = num(d.percentual), baseE = num(d.base_exito);
+        novos.push(novoLanc({ ...base, categoria: 'Honorários de êxito', descricao: `Êxito de ${String(pct).replace('.', ',')}%${ref}`, valor: baseE ? round2(baseE * pct / 100) : '', vencimento: '', status: 'aguardando', percentual: pct, base_exito: baseE || '' }));
+      }
+      if (d.tem_sucumbencia) novos.push(novoLanc({ ...base, categoria: 'Sucumbência', descricao: 'Honorários de sucumbência' + ref, valor: num(d.valor_sucumbencia) || '', vencimento: '', status: 'aguardando' }));
+      if (d.tem_mensalidade) {
+        if (d.fim_mensal && d.fim_mensal < d.inicio_mensal) { alert('O último mês da mensalidade não pode ser antes do primeiro.'); return false; }
+        db.recorrencias.push(tocar({ id: uid(), tipo: 'receita', categoria: 'Mensalidade', descricao: 'Mensalidade' + ref, valor: num(d.valor_mensal), dia: Math.round(num(d.dia_mensal)) || 10, inicio: d.inicio_mensal, fim: d.fim_mensal || '', periodo: 'mensal', cliente_id: d.cliente_id, processo_id: d.processo_id || '', criado_em: agoraISO(), criado_por: usuarioAtual }));
+      }
+      if (!novos.length && !d.tem_mensalidade) { alert('Escolha pelo menos uma forma de honorários, mensalidade ou sucumbência.'); return false; }
+      db.lancamentos.push(...novos);
+      gerarRecorrencias();
+    },
+  });
+}
+
+function formLancamento(id, tipoNovo, clienteId) {
+  const l = id ? lancamento(id) : null;
+  const tipo = l ? l.tipo : tipoNovo;
+  const R = tipo === 'receita';
+  const rec = l && l.recorrencia_id && recorrencia(l.recorrencia_id);
+  const avisos = [];
+  if (l && l.parcela) avisos.push(`Parcela ${l.parcela} de uma série.`);
+  if (rec) avisos.push(`Lançamento de uma ${R ? 'mensalidade' : 'despesa fixa'} (“${rec.descricao}”). Alterar aqui muda só este mês; para mudar todos os meses seguintes ou encerrar, use a aba “Mensalidades e fixas”.`);
+  if (l && l.reembolso_de) avisos.push('Reembolso gerado a partir de uma despesa do cliente.');
+  abrirForm({
+    titulo: l ? (R ? 'Editar receita' : 'Editar despesa') : (R ? 'Nova receita' : 'Nova despesa'),
+    valores: l ? { ...l, valor: l.valor === '' ? '' : l.valor } : { cliente_id: clienteId || '', vencimento: hoje(), status: 'pendente', repetir: 'nao', parcelas: 2, venc_reembolso: somaDias(hoje(), 15) },
+    secoes: [
+      { campos: [
+        ...avisos.map((a) => ({ n: 'x', r: a, t: 'nota' })),
+        { n: 'descricao', r: 'Descrição', req: true, largo: true, attrs: 'maxlength="150"' },
+        { n: 'categoria', r: 'Categoria', t: 'select', req: true, op: R ? CAT_RECEITA : CAT_DESPESA },
+        { n: 'valor', r: 'Valor (R$)', t: 'number', attrs: `min="0" step="0.01"${l && l.status === 'aguardando' ? '' : ' required'}` },
+        { n: 'status', r: 'Situação', t: 'select', vazio: false, op: R ? [['pendente', 'A receber'], ['pago', 'Recebido'], ['aguardando', 'Aguarda resultado (sem data)']] : [['pendente', 'A pagar'], ['pago', 'Pago']] },
+        { n: 'vencimento', r: 'Vencimento', t: 'date', attrs: 'required', se: 'status=pendente|pago' },
+        { n: 'pago_em', r: R ? 'Recebido em' : 'Pago em', t: 'date', se: 'status=pago' },
+        { n: 'forma', r: 'Forma de pagamento', t: 'select', op: FORMAS, se: 'status=pago' },
+        { n: 'cliente_id', r: 'Cliente', t: 'select', vazio: R ? 'Sem cliente' : 'Despesa do escritório (sem cliente)', op: opcoesClientes() },
+        { n: 'processo_id', r: 'Processo', t: 'select', vazio: 'Sem processo', op: opcoesProcessos() },
+        ...(l ? [] : [
+          { n: 'repetir', r: 'Repetição', t: 'select', vazio: false, op: [['nao', 'Não se repete'], ['parcelado', 'Parcelado (várias parcelas)'], ['mensal', 'Todo mês'], ['anual', 'Todo ano']], se: 'status=pendente|pago' },
+          { n: 'parcelas', r: 'Número de parcelas', dica: '(o valor acima é o de cada parcela)', t: 'number', attrs: 'min="2" max="120" step="1" required', se: 'repetir=parcelado&status=pendente|pago' },
+          { n: 'fim', r: 'Último mês', dica: '(vazio = sem prazo)', t: 'month', se: 'repetir=mensal|anual&status=pendente|pago' },
+          ...(R ? [] : [
+            { n: 'reembolsavel', r: 'O cliente vai reembolsar esta despesa (cria o valor a receber do cliente)', t: 'checkbox' },
+            { n: 'venc_reembolso', r: 'Cobrar o reembolso em', t: 'date', attrs: 'required', se: 'reembolsavel' },
+          ]),
+        ]),
+        { n: 'observacoes', r: 'Observações', t: 'textarea', largo: true, rows: 2 },
+      ] },
+    ],
+    aoSalvar: (d) => {
+      delete d.x;
+      d.valor = d.valor === '' || d.valor == null ? '' : num(d.valor);
+      if (d.status !== 'aguardando' && d.valor === '') { alert('Informe o valor.'); return false; }
+      if (d.status === 'pago') d.pago_em = d.pago_em || d.vencimento || hoje(); else { d.pago_em = ''; d.forma = ''; }
+      if (d.status === 'aguardando') d.vencimento = '';
+      if (d.reembolsavel && !d.cliente_id) { alert('Para o reembolso, escolha o cliente.'); return false; }
+      if (l) { tocar(Object.assign(l, d)); return; }
+      const { repetir, parcelas, fim, reembolsavel, venc_reembolso: vr, ...dados } = d;
+      dados.tipo = tipo;
+      const criados = [];
+      if (repetir === 'parcelado') {
+        const n = Math.round(num(parcelas)), serie = uid();
+        for (let k = 0; k < n; k++) criados.push(novoLanc({ ...dados, serie_id: serie, parcela: `${k + 1}/${n}`, descricao: `${dados.descricao} (${k + 1}/${n})`, vencimento: mesmaDataMesesDepois(dados.vencimento, k), status: k === 0 ? dados.status : 'pendente', pago_em: k === 0 ? dados.pago_em : '', forma: k === 0 ? dados.forma : '' }));
+      } else if (repetir === 'mensal' || repetir === 'anual') {
+        if (fim && fim < mesDe(dados.vencimento)) { alert('O último mês não pode ser antes do primeiro vencimento.'); return false; }
+        const r = tocar({ id: uid(), tipo, categoria: dados.categoria, descricao: dados.descricao, valor: dados.valor, dia: diaDe(dados.vencimento), inicio: mesDe(dados.vencimento), fim: fim || '', periodo: repetir, cliente_id: dados.cliente_id || '', processo_id: dados.processo_id || '', criado_em: agoraISO(), criado_por: usuarioAtual });
+        db.recorrencias.push(r);
+        gerarRecorrencias();
+        if (dados.status === 'pago') { const primeiro = lancamento(`r-${r.id}-${r.inicio}`); if (primeiro) tocar(Object.assign(primeiro, { status: 'pago', pago_em: dados.pago_em, forma: dados.forma })); }
+      } else criados.push(novoLanc(dados));
+      if (reembolsavel && criados.length) {
+        const desp = criados[0];
+        desp.reembolsavel = true;
+        criados.push(novoLanc({ tipo: 'receita', categoria: 'Reembolso de despesas', descricao: 'Reembolso: ' + dados.descricao, valor: soma(criados), vencimento: vr || somaDias(hoje(), 15), cliente_id: dados.cliente_id, processo_id: dados.processo_id || '', reembolso_de: desp.id }));
+      }
+      db.lancamentos.push(...criados);
+    },
+    excluir: l ? () => {
+      if (!confirm(`Excluir “${l.descricao}” (${l.valor !== '' ? fmtMoeda(l.valor) : 'sem valor'})?`)) return false;
+      db.lancamentos = db.lancamentos.filter((x) => x.id !== l.id); anotarExclusao(l.id);
+    } : null,
+  });
+}
+
+function formRecorrencia(id) {
+  const r = recorrencia(id);
+  if (!r) return;
+  const R = r.tipo === 'receita';
+  abrirForm({
+    titulo: R ? 'Editar mensalidade' : 'Editar despesa fixa',
+    valores: r,
+    secoes: [{ campos: [
+      { n: 'x', r: 'As mudanças valem para os lançamentos ainda não pagos a partir de hoje. O que já foi pago não muda.', t: 'nota' },
+      { n: 'descricao', r: 'Descrição', req: true, largo: true },
+      { n: 'categoria', r: 'Categoria', t: 'select', req: true, op: R ? CAT_RECEITA : CAT_DESPESA },
+      { n: 'valor', r: 'Valor (R$)', t: 'number', req: true, attrs: 'min="0" step="0.01"' },
+      { n: 'dia', r: 'Dia do vencimento', t: 'number', req: true, attrs: 'min="1" max="31" step="1"' },
+      { n: 'periodo', r: 'Repete', t: 'select', vazio: false, op: [['mensal', 'Todo mês'], ['anual', 'Todo ano']] },
+      { n: 'fim', r: 'Último mês', dica: '(para encerrar, informe o último mês)', t: 'month' },
+      { n: 'cliente_id', r: 'Cliente', t: 'select', vazio: 'Sem cliente', op: opcoesClientes() },
+    ] }],
+    aoSalvar: (d) => {
+      delete d.x;
+      d.valor = num(d.valor); d.dia = Math.round(num(d.dia)) || 1;
+      if (d.fim && d.fim < r.inicio) { alert('O último mês não pode ser antes do início (' + fmtMesCurto(r.inicio) + ').'); return false; }
+      tocar(Object.assign(r, d));
+      const H = hoje();
+      for (const l of db.lancamentos.filter((x) => x.recorrencia_id === r.id && x.status === 'pendente' && x.vencimento >= H)) {
+        if (r.fim && l.competencia > r.fim) { db.lancamentos = db.lancamentos.filter((x) => x.id !== l.id); anotarExclusao(l.id); continue; }
+        tocar(Object.assign(l, { descricao: r.descricao, categoria: r.categoria, valor: r.valor, vencimento: diaNoMes(l.competencia, r.dia), cliente_id: r.cliente_id || '' }));
+      }
+      gerarRecorrencias();
+    },
+    excluir: () => {
+      if (!confirm(`Excluir “${r.descricao}”? Os lançamentos já pagos ficam; os que ainda não foram pagos são apagados.`)) return false;
+      db.recorrencias = db.recorrencias.filter((x) => x.id !== r.id); anotarExclusao(r.id);
+      for (const l of db.lancamentos.filter((x) => x.recorrencia_id === r.id && x.status !== 'pago')) anotarExclusao(l.id);
+      db.lancamentos = db.lancamentos.filter((x) => !(x.recorrencia_id === r.id && x.status !== 'pago'));
+    },
+  });
+}
+
 /* ================= Navegação ================= */
 const MENU = [
   ['', 'Painel'], ['prazos', 'Prazos'], ['clientes', 'Clientes'], ['processos', 'Processos'],
-  ['agenda', 'Agenda'], ['financeiro', 'Financeiro', true], ['dados', 'Dados'],
+  ['agenda', 'Agenda'], ['financeiro', 'Financeiro'], ['dados', 'Dados'],
 ];
 function rotaAtual() { const [sec = '', id] = location.hash.replace(/^#\/?/, '').split('/'); return { sec, id: id ? decodeURIComponent(id) : '' }; }
 
@@ -1469,7 +2008,7 @@ function render() {
     clientes: () => (id ? vCliente(id) : vClientes()),
     processos: () => (id ? vProcesso(id) : vProcessos()),
     agenda: vAgenda,
-    financeiro: () => vEmBreve('Financeiro', 'Etapa 3', 'Contas a pagar e a receber, honorários e parcelas por cliente, fluxo de caixa e relatório mensal.'),
+    financeiro: () => vFinanceiro(id),
   };
   $('#app').innerHTML = (telas[sec] || vPainel)();
   document.title = (MENU.find(([r]) => r === sec) || [, 'Painel'])[1] + ' · Somorovski Advocacia';
@@ -1513,6 +2052,25 @@ document.addEventListener('click', (e) => {
     }
     case 'ir-dia': agenda.visao = 'semana'; agenda.ref = b.dataset.dia; render(); break;
     case 'novo-prazo-dia': formPrazo(null, null, b.dataset.dia); break;
+    case 'novo-honorario': formHonorarios(b.dataset.cliente); break;
+    case 'novo-lanc': formLancamento(null, b.dataset.tipo, b.dataset.cliente); break;
+    case 'editar-lanc': formLancamento(id); break;
+    case 'editar-rec': formRecorrencia(id); break;
+    case 'quitar': {
+      const l = lancamento(id); if (!l) break;
+      tocar(Object.assign(l, { status: 'pago', pago_em: hoje() }));
+      salvar(); render();
+      toast(`${l.tipo === 'receita' ? 'Recebido' : 'Pago'} hoje: ${fmtMoeda(l.valor)}. Para mudar a data ou a forma, clique no lançamento.`);
+      break;
+    }
+    case 'fin-mes': {
+      const n = Number(b.dataset.valor);
+      fin.mes = n === 0 ? mesDe(hoje()) : somaMeses(fin.mes || mesDe(hoje()), n);
+      render();
+      break;
+    }
+    case 'fin-status': fin.status = b.dataset.valor; render(); break;
+    case 'fin-buscar': fin.busca = b.dataset.texto || ''; fin.status = 'abertos'; fin.mesFiltro = ''; break;
     case 'escolher-pasta': escolherPasta(); break;
     case 'reabrir-pasta': reabrirPasta(); break;
     case 'usar-demo': carregarDemo(); location.hash = '#/'; render(); break;
@@ -1597,6 +2155,7 @@ document.addEventListener('change', (e) => {
   if (t.id === 'usuario') { usuarioAtual = t.value; gravarLocal('somorovski-usuario', usuarioAtual); render(); return; }
   if (t.dataset.filtro) { filtros[t.dataset.filtro] = t.value; render(); return; }
   if (t.dataset.acaoAgenda === 'resp') { agenda.resp = t.value; render(); return; }
+  if (t.dataset.acaoFin === 'mesFiltro') { fin.mesFiltro = t.value; render(); return; }
   if (t.dataset.acaoArquivo === 'importar' && t.files[0]) {
     const leitor = new FileReader();
     leitor.onload = () => {
@@ -1614,7 +2173,7 @@ document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.dataset.busca) {
     filtros[t.dataset.busca] = t.value;
-    $('#lista').innerHTML = t.dataset.busca === 'cliBusca' ? listaClientes() : listaProcessos();
+    $('#lista').innerHTML = t.dataset.busca === 'cliBusca' ? listaClientes() : t.dataset.busca === 'finBusca' ? listaLancHTML(filtrarLancs(t.dataset.tipo)) : listaProcessos();
     return;
   }
   const m = t.dataset.mascara; if (!m) return;
