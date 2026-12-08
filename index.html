@@ -192,8 +192,8 @@ textarea { resize: vertical; }
 
 /* Andamentos */
 .linha-tempo { list-style: none; margin: 16px 0 0; padding: 0 0 0 18px; border-left: 2px solid var(--malva); }
-.linha-tempo li { position: relative; padding: 0 0 18px 12px; }
-.linha-tempo li::before { content: ""; position: absolute; left: -26px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--malva-escuro); }
+.linha-tempo > li { position: relative; padding: 0 0 18px 12px; }
+.linha-tempo > li::before { content: ""; position: absolute; left: -26px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--malva-escuro); }
 .linha-tempo .data { font-weight: 700; color: var(--malva-escuro); font-size: .9rem; }
 .linha-tempo p { margin: 2px 0 4px; white-space: pre-line; }
 .linha-tempo .contexto { font-size: .85rem; color: var(--suave); }
@@ -213,6 +213,18 @@ dialog::backdrop { background: rgba(46,42,45,.45); }
 
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--texto); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: .92rem; z-index: 50; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.mostrar { opacity: 1; }
+
+/* Anotações */
+.anotacoes { list-style: none; padding: 0; margin: 0; }
+.anotacoes > li { background: var(--malva-claro); border-left: 3px solid var(--malva); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
+.anotacoes > li p { margin: 0 0 4px; }
+.anotacoes.de-andamento { margin: 4px 0 6px; }
+.anotacoes.de-andamento > li { background: #fff; border: 1px dashed var(--borda); border-left: 3px solid var(--malva); font-size: .92rem; padding: 8px 10px; }
+.anot-rodape { font-size: .8rem; color: var(--suave); }
+.anot-rodape .btn-link { font-size: .8rem; padding: 0; }
+.acoes-andamento { display: flex; gap: 14px; }
+.contador { display: block; text-align: right; font-size: .8rem; color: var(--suave); margin-top: 3px; font-weight: 400; }
+.contador.no-limite { color: var(--erro); font-weight: 600; }
 
 /* Horas */
 .crono { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; border-color: var(--malva); box-shadow: 0 0 0 3px var(--malva-claro); }
@@ -458,8 +470,8 @@ let ultimaMod = 0;         // data de modificação do arquivo na última leitur
 let statusSync = '';
 let erroSync = '';
 
-const COLECOES = ['clientes', 'processos', 'prazos', 'lancamentos', 'recorrencias', 'horas'];
-function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], lancamentos: [], recorrencias: [], horas: [], excluidos: {}, config: {} }; }
+const COLECOES = ['clientes', 'processos', 'prazos', 'lancamentos', 'recorrencias', 'horas', 'anotacoes'];
+function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], lancamentos: [], recorrencias: [], horas: [], anotacoes: [], excluidos: {}, config: {} }; }
 let db = vazio();
 const agoraISO = () => new Date().toISOString();
 function tocar(r) { r.alterado_em = agoraISO(); return r; }
@@ -498,11 +510,11 @@ function mesclar(a, b) {
   const config = ((a.config && a.config.alterado_em) || '') > ((b.config && b.config.alterado_em) || '') ? a.config : (b.config || a.config);
   return {
     versao: 1, criado_em: a.criado_em || b.criado_em, config: config || {},
-    clientes: col('clientes'), processos, prazos: col('prazos'), lancamentos: col('lancamentos'), recorrencias: col('recorrencias'), horas: col('horas'), excluidos: exc,
+    clientes: col('clientes'), processos, prazos: col('prazos'), lancamentos: col('lancamentos'), recorrencias: col('recorrencias'), horas: col('horas'), anotacoes: col('anotacoes'), excluidos: exc,
     atualizado_em: [a.atualizado_em || '', b.atualizado_em || ''].sort().pop(),
   };
 }
-const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.lancamentos, d.recorrencias, d.horas, d.config]);
+const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.lancamentos, d.recorrencias, d.horas, d.anotacoes, d.config]);
 
 /* Guarda a pasta escolhida no navegador, para não precisar escolher de novo. */
 function guardaPasta(op, valor) {
@@ -1153,6 +1165,39 @@ function vProcessos() {
   <div id="lista">${listaProcessos()}</div>`;
 }
 
+/* ---------- Anotações (do processo ou de um andamento) ---------- */
+const LIMITE_ANOTACAO = 2000;
+function listaAnotacoes(processoId, andamentoId) {
+  const lista = db.anotacoes.filter((n) => n.processo_id === processoId && (n.andamento_id || '') === andamentoId)
+    .sort((a, b) => (b.criado_em || '').localeCompare(a.criado_em || ''));
+  if (!lista.length) return '';
+  return `<ul class="anotacoes${andamentoId ? ' de-andamento' : ''}">${lista.map((n) => `<li>
+    <p class="texto-longo">${esc(n.texto)}</p>
+    <span class="anot-rodape">${esc(nomeUsuario(n.por) || '')}${n.criado_em ? ' · ' + new Date(n.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}${n.editado_em ? ' · editada' : ''}
+      · <button type="button" class="btn-link" data-acao="editar-anotacao" data-id="${esc(n.id)}">editar</button>
+      · <button type="button" class="btn-link perigo" data-acao="excluir-anotacao" data-id="${esc(n.id)}">excluir</button></span>
+  </li>`).join('')}</ul>`;
+}
+function formAnotacao(id, processoId, andamentoId) {
+  const n = id ? db.anotacoes.find((x) => x.id === id) : null;
+  const proc = processo(n ? n.processo_id : processoId);
+  const and = (n ? n.andamento_id : andamentoId) && proc && (proc.andamentos || []).find((a) => a.id === (n ? n.andamento_id : andamentoId));
+  abrirForm({
+    titulo: n ? 'Editar anotação' : 'Nova anotação',
+    valores: n || {},
+    secoes: [{ campos: [
+      { n: 'x', t: 'nota', r: and ? `No andamento de ${fmtData(and.data)}: “${and.texto.length > 120 ? and.texto.slice(0, 120) + '…' : and.texto}”` : `No processo ${proc ? proc.numero || 'sem número' : ''}` },
+      { n: 'texto', r: 'Anotação', t: 'textarea', req: true, largo: true, rows: 6, max: LIMITE_ANOTACAO },
+    ] }],
+    aoSalvar: (d) => {
+      const texto = (d.texto || '').trim();
+      if (!texto) { alert('Escreva a anotação.'); return false; }
+      if (n) tocar(Object.assign(n, { texto: texto.slice(0, LIMITE_ANOTACAO), editado_em: agoraISO(), editado_por: usuarioAtual }));
+      else db.anotacoes.push(tocar({ id: uid(), processo_id: processoId, andamento_id: andamentoId || '', texto: texto.slice(0, LIMITE_ANOTACAO), por: usuarioAtual, criado_em: agoraISO() }));
+    },
+  });
+}
+
 function vProcesso(id) {
   const p = processo(id);
   if (!p) return naoEncontrado('Processo');
@@ -1180,6 +1225,10 @@ function vProcesso(id) {
     ['Horas registradas', (() => { const m = db.horas.filter((h) => h.processo_id === p.id).reduce((s2, h) => s2 + num(h.minutos), 0); return m ? fmtDuracao(m) : ''; })()],
   ])}
   ${p.descricao ? `<section class="cartao"><h2>Resumo do caso</h2><p class="texto-longo">${esc(p.descricao)}</p></section>` : ''}
+  <section class="cartao">
+    <div class="cab-cartao"><h2>Anotações</h2><button type="button" class="btn btn-pq" data-acao="nova-anotacao" data-processo="${esc(p.id)}" title="Nova anotação no processo">+ Anotação</button></div>
+    ${listaAnotacoes(p.id, '') || '<p class="vazio">Nenhuma anotação. Use o botão “+ Anotação” para registrar observações sobre o caso.</p>'}
+  </section>
   <div class="duas">
     <section class="cartao">
       <div class="cab-cartao"><h2>Prazos</h2><button type="button" class="btn btn-pq" data-acao="novo-prazo" data-processo="${esc(p.id)}">+ Novo prazo</button></div>
@@ -1196,13 +1245,15 @@ function vProcesso(id) {
       ${ands.length ? `<ul class="linha-tempo">${ands.map((a) => `<li>
         <span class="data">${fmtData(a.data)}</span>
         <p>${esc(a.texto)}</p>
-        <button type="button" class="btn-link perigo" data-acao="excluir-andamento" data-proc="${esc(p.id)}" data-id="${esc(a.id)}">Excluir</button>
+        ${listaAnotacoes(p.id, a.id)}
+        <span class="acoes-andamento"><button type="button" class="btn-link" data-acao="nova-anotacao" data-processo="${esc(p.id)}" data-andamento="${esc(a.id)}">+ anotação</button>
+        <button type="button" class="btn-link perigo" data-acao="excluir-andamento" data-proc="${esc(p.id)}" data-id="${esc(a.id)}">Excluir</button></span>
       </li>`).join('')}</ul>` : '<p class="vazio">Nenhum andamento registrado.</p>'}
     </section>
   </div>
   <section class="cartao zona-perigo" style="margin-top:20px">
     <h2>Excluir processo</h2>
-    <p class="dica">A exclusão é definitiva e apaga também os prazos e andamentos deste processo.${p.status !== 'arquivado' ? ' Se o caso terminou, prefira mudar a situação para “Arquivado”.' : ''}</p>
+    <p class="dica">A exclusão é definitiva e apaga também os prazos, andamentos e anotações deste processo.${p.status !== 'arquivado' ? ' Se o caso terminou, prefira mudar a situação para “Arquivado”.' : ''}</p>
     <button type="button" class="btn btn-perigo btn-pq" data-acao="excluir-processo" data-id="${esc(p.id)}">Excluir processo</button>
   </section>`;
 }
@@ -1979,7 +2030,7 @@ function campoHTML(c, v) {
   if (c.t === 'nota') return `<p class="dica largo"${se}>${esc(c.r)}</p>`;
   if (c.t === 'html') return `<div class="largo"${se}>${c.html}</div>`; // conteúdo montado pelo próprio app, já escapado
   if (c.t === 'select') ctrl = `<select name="${c.n}"${req}>${opcoesHTML(c.op, val, c.vazio)}</select>`;
-  else if (c.t === 'textarea') ctrl = `<textarea name="${c.n}" rows="${c.rows || 3}"${req} maxlength="5000">${esc(val)}</textarea>`;
+  else if (c.t === 'textarea') ctrl = `<textarea name="${c.n}" rows="${c.rows || 3}"${req} maxlength="${c.max || 5000}"${c.max ? ' data-contador' : ''}>${esc(val)}</textarea>${c.max ? `<small class="contador">${String(val).length} de ${c.max} caracteres</small>` : ''}`;
   else ctrl = `<input name="${c.n}" type="${c.t || 'text'}" value="${esc(val)}"${req} ${c.attrs || ''}>`;
   return `<label class="${c.largo ? 'largo' : ''}"${se}>${esc(c.r)}${c.req ? ' <small>(obrigatório)</small>' : ''}${c.dica ? ` <small>${esc(c.dica)}</small>` : ''}${ctrl}</label>`;
 }
@@ -2466,6 +2517,12 @@ document.addEventListener('click', (e) => {
       formPagamento(id);
       break;
     case 'excluir-pagamento': excluirPagamento(b.dataset.lanc, id); break;
+    case 'nova-anotacao': formAnotacao(null, b.dataset.processo, b.dataset.andamento || ''); break;
+    case 'editar-anotacao': formAnotacao(id); break;
+    case 'excluir-anotacao':
+      if (!confirm('Excluir esta anotação?')) break;
+      db.anotacoes = db.anotacoes.filter((n) => n.id !== id); anotarExclusao(id); salvar(); render(); toast('Anotação excluída.');
+      break;
     case 'recibo': abrirRecibo(b.dataset.lanc, id); break;
     case 'imprimir': window.print(); break;
     case 'novo-usuario': formUsuario(); break;
@@ -2525,13 +2582,18 @@ document.addEventListener('click', (e) => {
       anotarExclusao(id);
       db.prazos.filter((z) => z.processo_id === id).forEach((z) => anotarExclusao(z.id));
       db.prazos = db.prazos.filter((z) => z.processo_id !== id);
+      db.anotacoes.filter((n) => n.processo_id === id).forEach((n) => anotarExclusao(n.id));
+      db.anotacoes = db.anotacoes.filter((n) => n.processo_id !== id);
       salvar(); location.hash = '#/processos'; toast('Processo excluído.');
       break;
     }
     case 'excluir-andamento': {
       const p = processo(b.dataset.proc); if (!p) break;
-      if (!confirm('Excluir este andamento?')) break;
-      p.andamentos = (p.andamentos || []).filter((a) => a.id !== id); anotarExclusao(id); salvar(); render();
+      if (!confirm('Excluir este andamento (e as anotações dele)?')) break;
+      p.andamentos = (p.andamentos || []).filter((a) => a.id !== id); anotarExclusao(id);
+      db.anotacoes.filter((n) => n.andamento_id === id).forEach((n) => anotarExclusao(n.id));
+      db.anotacoes = db.anotacoes.filter((n) => n.andamento_id !== id);
+      salvar(); render();
       break;
     }
     case 'filtro': filtros[b.dataset.campo] = b.dataset.valor; render(); break;
@@ -2589,6 +2651,11 @@ document.addEventListener('input', (e) => {
   if (t.dataset.busca) {
     filtros[t.dataset.busca] = t.value;
     $('#lista').innerHTML = t.dataset.busca === 'cliBusca' ? listaClientes() : t.dataset.busca === 'finBusca' ? listaLancHTML(filtrarLancs(t.dataset.tipo)) : listaProcessos();
+    return;
+  }
+  if (t.matches('textarea[data-contador]')) {
+    const c = t.parentElement.querySelector('.contador');
+    if (c) { const n = t.value.length, max = Number(t.getAttribute('maxlength')); c.textContent = `${n} de ${max} caracteres`; c.classList.toggle('no-limite', n >= max * 0.95); }
     return;
   }
   const m = t.dataset.mascara; if (!m) return;
