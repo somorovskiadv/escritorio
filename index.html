@@ -214,6 +214,17 @@ dialog::backdrop { background: rgba(46,42,45,.45); }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--texto); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: .92rem; z-index: 50; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.mostrar { opacity: 1; }
 
+/* Anexos de andamentos */
+.anexos-and { list-style: none; padding: 0; margin: 2px 0 6px; }
+.anexos-and li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: .9rem; margin: 2px 0; }
+.anexos-and .anexo-nome { font-weight: 600; text-decoration: none; color: var(--malva-escuro); }
+.anexos-and .anexo-nome:hover { text-decoration: underline; }
+.anexos-and small { color: var(--suave); }
+label.anexar { cursor: pointer; display: inline; margin: 0; font-weight: 400; }
+.decisao-cliente { background: var(--malva-claro); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; min-width: 0; }
+.decisao-cliente legend { font-family: inherit; font-size: .9rem; font-weight: 600; margin: 0 0 4px; padding: 0; }
+.decisao-cliente label.caixa { margin: 6px 0 0; }
+
 /* Área do Cliente */
 .lista-portal { list-style: none; padding: 0; margin: 0 0 8px; }
 .lista-portal li { padding: 8px 0; border-bottom: 1px solid var(--borda); }
@@ -229,7 +240,8 @@ dialog::backdrop { background: rgba(46,42,45,.45); }
 .anotacoes.de-andamento > li { background: #fff; border: 1px dashed var(--borda); border-left: 3px solid var(--malva); font-size: .92rem; padding: 8px 10px; }
 .anot-rodape { font-size: .8rem; color: var(--suave); }
 .anot-rodape .btn-link { font-size: .8rem; padding: 0; }
-.acoes-andamento { display: flex; gap: 14px; }
+.acoes-andamento { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.acoes-andamento > *, .anexos-and .btn-link { white-space: nowrap; }
 .contador { display: block; text-align: right; font-size: .8rem; color: var(--suave); margin-top: 3px; font-weight: 400; }
 .contador.no-limite { color: var(--erro); font-weight: 600; }
 
@@ -1253,16 +1265,23 @@ function vProcesso(id) {
       <form class="form-andamento" data-form="andamento" data-id="${esc(p.id)}">
         <label>Data<input type="date" name="data" value="${hoje()}" required></label>
         <label>Andamento<textarea name="texto" required maxlength="5000" placeholder="Ex.: Juntada de contestação. Intimação para réplica."></textarea></label>
-        ${portalAtivo() ? '<label class="caixa largo"><input type="checkbox" name="cliente_ve" value="1" checked> <span>Mostrar ao cliente na Área do Cliente <small>(o cliente verá este texto; prefira linguagem simples)</small></span></label>' : ''}
+        <label class="largo">Anexar documentos <small>(opcional · PDF, imagens, Word, Excel · até ${LIMITE_ANEXO_MB} MB cada)</small>
+          <input type="file" name="anexos" multiple accept="${ACEITA_ANEXO}" ${modo === 'pasta' ? '' : 'disabled'}>
+          ${modo === 'pasta' ? '' : '<small>Indisponível na demonstração: os anexos ficam na pasta do OneDrive.</small>'}</label>
+        ${portalAtivo() ? `<fieldset class="largo decisao-cliente"><legend>Enviar para o cliente na Área do Cliente?</legend>
+          <label class="caixa"><input type="radio" name="cliente_ve" value="1" required> <span>Sim, o cliente vê este andamento <small>(e os documentos anexados; prefira linguagem simples)</small></span></label>
+          <label class="caixa"><input type="radio" name="cliente_ve" value="0" required> <span>Não, só o escritório vê</span></label></fieldset>` : ''}
         <div class="largo"><button class="btn btn-pq" type="submit">Registrar andamento</button></div>
       </form>
       ${ands.length ? `<ul class="linha-tempo">${ands.map((a) => `<li>
         <span class="data">${fmtData(a.data)}</span>
         <p>${esc(a.texto)}</p>
+        ${listaAnexos(p, a)}
         ${estadoPortalAnd(a)}
         ${listaAnotacoes(p.id, a.id)}
         <span class="acoes-andamento"><button type="button" class="btn-link" data-acao="nova-anotacao" data-processo="${esc(p.id)}" data-andamento="${esc(a.id)}">+ anotação</button>
         <button type="button" class="btn-link" data-acao="editar-andamento" data-proc="${esc(p.id)}" data-id="${esc(a.id)}">editar</button>
+        ${modo === 'pasta' ? `<label class="btn-link anexar">+ documento<input type="file" multiple accept="${ACEITA_ANEXO}" data-anexar-proc="${esc(p.id)}" data-anexar-and="${esc(a.id)}" hidden></label>` : ''}
         ${portalAtivo() ? `<button type="button" class="btn-link" data-acao="and-cliente" data-proc="${esc(p.id)}" data-id="${esc(a.id)}">${a.cliente_ve ? 'ocultar do cliente' : 'mostrar ao cliente'}</button>` : ''}
         <button type="button" class="btn-link perigo" data-acao="excluir-andamento" data-proc="${esc(p.id)}" data-id="${esc(a.id)}">Excluir</button></span>
       </li>`).join('')}</ul>` : '<p class="vazio">Nenhum andamento registrado.</p>'}
@@ -1270,7 +1289,7 @@ function vProcesso(id) {
   </div>
   <section class="cartao zona-perigo" style="margin-top:20px">
     <h2>Excluir processo</h2>
-    <p class="dica">A exclusão é definitiva e apaga também os prazos, andamentos e anotações deste processo.${p.status !== 'arquivado' ? ' Se o caso terminou, prefira mudar a situação para “Arquivado”.' : ''}</p>
+    <p class="dica">A exclusão é definitiva e apaga também os prazos, andamentos, documentos anexados e anotações deste processo.${p.status !== 'arquivado' ? ' Se o caso terminou, prefira mudar a situação para “Arquivado”.' : ''}</p>
     <button type="button" class="btn btn-perigo btn-pq" data-acao="excluir-processo" data-id="${esc(p.id)}">Excluir processo</button>
   </section>`;
 }
@@ -1926,7 +1945,8 @@ async function pfetch(caminho, opcoes = {}) {
   if (!cfg || !cfg.chave) throw new Error('sem-configuracao');
   let r;
   try {
-    r = await fetch(portalUrl() + '/api/escritorio' + caminho, { ...opcoes, headers: { Authorization: 'Bearer ' + cfg.chave, ...(opcoes.body ? { 'Content-Type': 'application/json' } : {}) } });
+    const json = opcoes.body && typeof opcoes.body === 'string';
+    r = await fetch(portalUrl() + '/api/escritorio' + caminho, { ...opcoes, headers: { Authorization: 'Bearer ' + cfg.chave, ...(json ? { 'Content-Type': 'application/json' } : {}), ...(opcoes.headers || {}) } });
   } catch (e) { throw new Error('sem-conexao'); }
   if (r.status === 401) throw new Error('chave-invalida');
   if (r.status === 429) throw new Error('bloqueado');
@@ -2079,8 +2099,10 @@ async function sincronizarPortal() {
   sincPortal = true;
   let mudou = false, erroGeral = '';
   try {
+    // Retiradas pendentes: "anx:<andamento>/<anexo>" para anexos; o resto é andamento.
     for (const ref of filaRemoverPortal.slice()) {
-      await pfetch('/andamentos/' + encodeURIComponent(ref), { method: 'DELETE' });
+      const m = ref.match(/^anx:([^/]+)\/(.+)$/);
+      await pfetch(m ? `/andamentos/${encodeURIComponent(m[1])}/anexos/${encodeURIComponent(m[2])}` : '/andamentos/' + encodeURIComponent(ref), { method: 'DELETE' });
       filaRemoverPortal = filaRemoverPortal.filter((x) => x !== ref);
       gravarLocal('somorovski-portal-remover', JSON.stringify(filaRemoverPortal));
     }
@@ -2088,25 +2110,29 @@ async function sincronizarPortal() {
       const c = cliente(p.cliente_id);
       for (const a of p.andamentos || []) {
         if (a.cliente_ve) {
-          if (a.portal_sinc === marcaAnd(a) && !a.portal_erro) continue;
-          const cpf = c ? soDigitos(c.doc) : '';
-          let erro = cpf.length !== 11 ? 'sem_cpf' : !soDigitos(p.numero) ? 'sem_numero' : '';
-          if (!erro) {
-            try {
-              await pjson('/andamentos/' + encodeURIComponent(a.id), { method: 'PUT', body: JSON.stringify({
-                cpf, data: a.data, descricao: a.texto,
-                processo: { numero: p.numero, tribunal: [p.tribunal, p.orgao].filter(Boolean).join(' – '), tipo_acao: p.acao || p.area || '', parte_contraria: p.parte_contraria || '' },
-              }) });
-              a.portal_sinc = marcaAnd(a);
-              mudou = true;
-            } catch (e) {
-              if (e.status === 404 || e.status === 400) erro = e.message; else throw e;
+          if (a.portal_sinc !== marcaAnd(a) || a.portal_erro) {
+            const cpf = c ? soDigitos(c.doc) : '';
+            let erro = cpf.length !== 11 ? 'sem_cpf' : !soDigitos(p.numero) ? 'sem_numero' : '';
+            if (!erro) {
+              try {
+                await pjson('/andamentos/' + encodeURIComponent(a.id), { method: 'PUT', body: JSON.stringify({
+                  cpf, data: a.data, descricao: a.texto,
+                  processo: { numero: p.numero, tribunal: [p.tribunal, p.orgao].filter(Boolean).join(' – '), tipo_acao: p.acao || p.area || '', parte_contraria: p.parte_contraria || '' },
+                }) });
+                a.portal_sinc = marcaAnd(a);
+                mudou = true;
+              } catch (e) {
+                if (e.status === 404 || e.status === 400) erro = e.message; else throw e;
+              }
             }
+            if ((a.portal_erro || '') !== erro) { a.portal_erro = erro; mudou = true; }
           }
-          if ((a.portal_erro || '') !== erro) { a.portal_erro = erro; mudou = true; }
+          if (a.portal_sinc && !a.portal_erro && (await sincronizarAnexos(p, a))) mudou = true;
         } else if (a.portal_sinc) {
+          // Retirar o andamento retira, lá, os anexos dele.
           await pfetch('/andamentos/' + encodeURIComponent(a.id), { method: 'DELETE' });
           delete a.portal_sinc; a.portal_erro = '';
+          for (const an of a.anexos || []) { delete an.portal_sinc; an.portal_erro = ''; }
           mudou = true;
         }
       }
@@ -2117,6 +2143,34 @@ async function sincronizarPortal() {
   P.erro = erroGeral;
   if (mudou) salvar({ doPortal: true });
   if (mudou || erroMudou) { const s = rotaAtual().sec; if (s === 'processos' || s === 'dados') renderSeguro(); }
+}
+/* Envia ou retira os anexos de um andamento que já está na Área do Cliente. */
+async function sincronizarAnexos(p, a) {
+  let mudou = false;
+  for (const an of a.anexos || []) {
+    const quer = an.cliente_ve !== false;
+    const marca = an.id + '|' + (an.alterado_em || an.criado_em || '');
+    const caminho = `/andamentos/${encodeURIComponent(a.id)}/anexos/${encodeURIComponent(an.id)}`;
+    if (quer && an.portal_sinc !== marca) {
+      let arquivo;
+      try { arquivo = await lerAnexo(p.id, an); } catch (e) {
+        if (an.portal_erro !== 'indisponivel') { an.portal_erro = 'indisponivel'; mudou = true; }
+        continue;
+      }
+      try {
+        await pjson(caminho, { method: 'PUT', body: arquivo, headers: { 'X-Nome-Arquivo': encodeURIComponent(an.nome), 'Content-Type': arquivo.type || 'application/octet-stream' } });
+        an.portal_sinc = marca; an.portal_erro = '';
+      } catch (e) {
+        if (e.status && e.status < 500) an.portal_erro = e.message; else throw e;
+      }
+      mudou = true;
+    } else if (!quer && an.portal_sinc) {
+      await pfetch(caminho, { method: 'DELETE' });
+      delete an.portal_sinc; an.portal_erro = '';
+      mudou = true;
+    }
+  }
+  return mudou;
 }
 
 function formAndamento(procId, andId) {
@@ -2136,6 +2190,80 @@ function formAndamento(procId, andId) {
       tocar(p);
     },
   });
+}
+
+/* ----- Anexos de andamentos -----
+   Os arquivos ficam na pasta do escritório no OneDrive, em anexos/<processo>/,
+   e sincronizam com os outros computadores pelo próprio OneDrive. */
+const PASTA_ANEXOS = 'anexos';
+const LIMITE_ANEXO_MB = 20;
+const EXT_ANEXO = ['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.doc', '.docx', '.odt', '.xls', '.xlsx'];
+const ACEITA_ANEXO = EXT_ANEXO.join(',');
+const extDe = (nome) => (String(nome).match(/\.[^.]+$/) || [''])[0].toLowerCase();
+const nomeArquivoSeguro = (n) => String(n).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(-120);
+async function pastaAnexos(procId, criar) {
+  const raiz = await pasta.getDirectoryHandle(PASTA_ANEXOS, { create: criar });
+  return raiz.getDirectoryHandle(procId, { create: criar });
+}
+async function lerAnexo(procId, an) {
+  const dir = await pastaAnexos(procId, false);
+  const f = await (await dir.getFileHandle(an.arquivo)).getFile();
+  return new File([f], an.nome, { type: an.tipo || f.type || 'application/octet-stream' });
+}
+/* Grava os arquivos escolhidos e os prende ao andamento. Devolve quantos entraram. */
+async function anexarArquivos(procId, andId, arquivos, clienteVe) {
+  if (modo !== 'pasta') { toast('Anexos ficam na pasta do OneDrive: indisponível na demonstração.'); return 0; }
+  const recusados = [], gravados = [];
+  for (const f of arquivos) {
+    if (!EXT_ANEXO.includes(extDe(f.name))) { recusados.push(`${f.name} (tipo não aceito)`); continue; }
+    if (f.size > LIMITE_ANEXO_MB * 1048576) { recusados.push(`${f.name} (maior que ${LIMITE_ANEXO_MB} MB)`); continue; }
+    const id = uid(), arquivo = `${id}-${nomeArquivoSeguro(f.name)}`;
+    try {
+      const dir = await pastaAnexos(procId, true);
+      const w = await (await dir.getFileHandle(arquivo, { create: true })).createWritable();
+      await w.write(f); await w.close();
+      gravados.push({ id, nome: f.name, arquivo, tamanho: f.size, tipo: f.type || '', criado_em: agoraISO(), por: usuarioAtual, cliente_ve: clienteVe });
+    } catch (e) { console.error(e); recusados.push(`${f.name} (não foi possível gravar na pasta)`); }
+  }
+  const p = processo(procId), a = p && (p.andamentos || []).find((x) => x.id === andId);
+  if (a && gravados.length) { (a.anexos = a.anexos || []).push(...gravados); a.alterado_em = agoraISO(); tocar(p); salvar(); render(); }
+  if (recusados.length) alert('Não anexados:\n• ' + recusados.join('\n• ') + `\n\nAceitos: PDF, imagens, Word, Excel e ODT, até ${LIMITE_ANEXO_MB} MB cada.`);
+  else if (gravados.length) toast(gravados.length === 1 ? 'Documento anexado.' : `${gravados.length} documentos anexados.`);
+  return gravados.length;
+}
+async function abrirAnexo(procId, andId, anId) {
+  const p = processo(procId), a = p && (p.andamentos || []).find((x) => x.id === andId), an = a && (a.anexos || []).find((x) => x.id === anId);
+  if (!an) return;
+  let f;
+  try { f = await lerAnexo(procId, an); } catch (e) {
+    alert('Não foi possível abrir o arquivo. Se ele foi anexado em outro computador, o OneDrive pode ainda estar sincronizando. Tente de novo em instantes.');
+    return;
+  }
+  const url = URL.createObjectURL(f);
+  if (/^(application\/pdf|image\/)/.test(f.type)) { const w = window.open(url, '_blank'); if (!w) baixarUrl(url, an.nome); }
+  else baixarUrl(url, an.nome);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function baixarUrl(url, nome) { const l = document.createElement('a'); l.href = url; l.download = nome; document.body.appendChild(l); l.click(); l.remove(); }
+async function apagarArquivoAnexo(procId, an) { try { await (await pastaAnexos(procId, false)).removeEntry(an.arquivo); } catch (e) { /* já não existe */ } }
+function listaAnexos(p, a) {
+  const lista = a.anexos || [];
+  if (!lista.length) return '';
+  const portal = portalAtivo() && a.cliente_ve;
+  return `<ul class="anexos-and">${lista.map((an) => {
+    let estado = '';
+    if (portalAtivo()) {
+      if (!a.cliente_ve || an.cliente_ve === false) estado = '<span class="selo selo-encerrado">Só escritório</span>';
+      else if (a.portal_erro) estado = '<span class="selo selo-encerrado">Aguardando o andamento ir para o cliente</span>';
+      else if (an.portal_erro) estado = `<span class="selo selo-atrasado">Cliente não vê: ${esc(an.portal_erro === 'indisponivel' ? 'arquivo ainda não disponível neste computador' : an.portal_erro.replace(/_/g, ' '))}</span>`;
+      else if (an.portal_sinc) estado = '<span class="selo selo-pago">Cliente vê</span>';
+      else estado = '<span class="selo selo-pendente">Enviando…</span>';
+    }
+    return `<li><button type="button" class="btn-link anexo-nome" data-acao="abrir-anexo" data-proc="${esc(p.id)}" data-and="${esc(a.id)}" data-id="${esc(an.id)}">📎 ${esc(an.nome)}</button>
+      <small>${tamanhoArq(an.tamanho)}</small> ${estado}
+      ${portal ? `<button type="button" class="btn-link" data-acao="anexo-cliente" data-proc="${esc(p.id)}" data-and="${esc(a.id)}" data-id="${esc(an.id)}">${an.cliente_ve === false ? 'mostrar ao cliente' : 'não mostrar ao cliente'}</button>` : ''}
+      <button type="button" class="btn-link perigo" data-acao="excluir-anexo" data-proc="${esc(p.id)}" data-and="${esc(a.id)}" data-id="${esc(an.id)}">excluir</button></li>`;
+  }).join('')}</ul>`;
 }
 
 /* ----- Quadro em Dados ----- */
@@ -2826,6 +2954,23 @@ document.addEventListener('click', (e) => {
     case 'excluir-pagamento': excluirPagamento(b.dataset.lanc, id); break;
     case 'nova-anotacao': formAnotacao(null, b.dataset.processo, b.dataset.andamento || ''); break;
     case 'editar-andamento': formAndamento(b.dataset.proc, id); break;
+    case 'abrir-anexo': abrirAnexo(b.dataset.proc, b.dataset.and, id); break;
+    case 'anexo-cliente': {
+      const p = processo(b.dataset.proc), a = p && (p.andamentos || []).find((x) => x.id === b.dataset.and), an = a && (a.anexos || []).find((x) => x.id === id);
+      if (!an) break;
+      an.cliente_ve = an.cliente_ve === false; an.alterado_em = agoraISO(); a.alterado_em = agoraISO(); tocar(p);
+      salvar(); render(); toast(an.cliente_ve ? 'O documento vai aparecer para o cliente.' : 'O documento vai sair da Área do Cliente.');
+      break;
+    }
+    case 'excluir-anexo': {
+      const p = processo(b.dataset.proc), a = p && (p.andamentos || []).find((x) => x.id === b.dataset.and), an = a && (a.anexos || []).find((x) => x.id === id);
+      if (!an || !confirm(`Excluir o documento “${an.nome}”?${an.portal_sinc ? ' Ele também sai da Área do Cliente.' : ''}`)) break;
+      if (an.portal_sinc) lembrarRemocaoPortal(`anx:${a.id}/${an.id}`);
+      a.anexos = a.anexos.filter((x) => x.id !== id); a.alterado_em = agoraISO(); tocar(p);
+      apagarArquivoAnexo(p.id, an);
+      salvar(); render(); toast('Documento excluído.');
+      break;
+    }
     case 'and-cliente': {
       const p = processo(b.dataset.proc), a = p && (p.andamentos || []).find((x) => x.id === id);
       if (!a) break;
@@ -2912,6 +3057,7 @@ document.addEventListener('click', (e) => {
       const p = processo(id); if (!p) break;
       if (!confirm(`Excluir o processo ${p.numero || 'sem número'}, com seus prazos e andamentos? Isso não pode ser desfeito.`)) break;
       (p.andamentos || []).filter((a) => a.portal_sinc).forEach((a) => lembrarRemocaoPortal(a.id));
+      if (modo === 'pasta') pasta.getDirectoryHandle(PASTA_ANEXOS).then((d) => d.removeEntry(p.id, { recursive: true })).catch(() => {});
       db.processos = db.processos.filter((x) => x.id !== id);
       anotarExclusao(id);
       db.prazos.filter((z) => z.processo_id === id).forEach((z) => anotarExclusao(z.id));
@@ -2926,6 +3072,7 @@ document.addEventListener('click', (e) => {
       const and = (p.andamentos || []).find((a) => a.id === id);
       if (!confirm(and && and.portal_sinc ? 'Excluir este andamento (e as anotações dele)? Ele também sai da Área do Cliente.' : 'Excluir este andamento (e as anotações dele)?')) break;
       if (and && and.portal_sinc) lembrarRemocaoPortal(id);
+      if (and) (and.anexos || []).forEach((an) => apagarArquivoAnexo(p.id, an));
       p.andamentos = (p.andamentos || []).filter((a) => a.id !== id); anotarExclusao(id);
       db.anotacoes.filter((n) => n.andamento_id === id).forEach((n) => anotarExclusao(n.id));
       db.anotacoes = db.anotacoes.filter((n) => n.andamento_id !== id);
@@ -2958,9 +3105,14 @@ document.addEventListener('submit', (e) => {
   const p = processo(f.dataset.id); if (!p) return;
   const dados = Object.fromEntries(new FormData(f));
   if (!dados.texto.trim()) return;
-  (p.andamentos = p.andamentos || []).push({ id: uid(), data: dados.data, texto: dados.texto.trim(), por: usuarioAtual, criado_em: agoraISO(), cliente_ve: portalAtivo() && dados.cliente_ve === '1' });
+  if (portalAtivo() && dados.cliente_ve !== '1' && dados.cliente_ve !== '0') { alert('Escolha se o andamento vai ou não para o cliente.'); return; }
+  const arquivos = [...((f.querySelector('[name=anexos]') || {}).files || [])];
+  const clienteVe = portalAtivo() && dados.cliente_ve === '1';
+  const a = { id: uid(), data: dados.data, texto: dados.texto.trim(), por: usuarioAtual, criado_em: agoraISO(), cliente_ve: clienteVe, anexos: [] };
+  (p.andamentos = p.andamentos || []).push(a);
   tocar(p);
   salvar(); render(); toast('Andamento registrado.');
+  if (arquivos.length) anexarArquivos(p.id, a.id, arquivos, clienteVe);
 });
 
 document.addEventListener('change', (e) => {
@@ -2970,6 +3122,11 @@ document.addEventListener('change', (e) => {
   if (t.dataset.acaoAgenda === 'resp') { agenda.resp = t.value; render(); return; }
   if (t.dataset.acaoFin === 'mesFiltro') { fin.mesFiltro = t.value; render(); return; }
   if (t.dataset.acaoHoras) { filtroHoras[t.dataset.acaoHoras] = t.value; render(); return; }
+  if (t.dataset.anexarProc && t.files && t.files.length) {
+    const p = processo(t.dataset.anexarProc), a = p && (p.andamentos || []).find((x) => x.id === t.dataset.anexarAnd);
+    if (a) anexarArquivos(p.id, a.id, [...t.files], !!a.cliente_ve);
+    return;
+  }
   if (t.dataset.acaoArquivo === 'importar' && t.files[0]) {
     const leitor = new FileReader();
     leitor.onload = () => {
