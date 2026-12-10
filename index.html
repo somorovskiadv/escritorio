@@ -214,6 +214,13 @@ dialog::backdrop { background: rgba(46,42,45,.45); }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--texto); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: .92rem; z-index: 50; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.mostrar { opacity: 1; }
 
+/* Área do Cliente */
+.lista-portal { list-style: none; padding: 0; margin: 0 0 8px; }
+.lista-portal li { padding: 8px 0; border-bottom: 1px solid var(--borda); }
+.lista-portal li:last-child { border-bottom: 0; }
+.lista-portal .li-sub { display: block; }
+.linha-tempo .selo { margin: 2px 0 4px; }
+
 /* Anotações */
 .anotacoes { list-style: none; padding: 0; margin: 0; }
 .anotacoes > li { background: var(--malva-claro); border-left: 3px solid var(--malva); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
@@ -503,7 +510,10 @@ function mesclar(a, b) {
     const m = new Map();
     for (const d of [a, b]) {
       const v = (d.processos || []).find((x) => x.id === p.id);
-      for (const an of (v && v.andamentos) || []) m.set(an.id, an);
+      for (const an of (v && v.andamentos) || []) {
+        const x = m.get(an.id);
+        if (!x || (an.alterado_em || an.criado_em || '') >= (x.alterado_em || x.criado_em || '')) m.set(an.id, an);
+      }
     }
     return { ...p, andamentos: [...m.values()].filter((an) => !exc[an.id]) };
   });
@@ -584,6 +594,7 @@ function agendarSincGoogle() {
 function salvar(opcoes = {}) {
   db.atualizado_em = agoraISO();
   if (!opcoes.doGoogle) agendarSincGoogle();
+  if (!opcoes.doPortal && typeof agendarSincPortal === 'function') agendarSincPortal();
   if (modo === 'demo') { gravarLocal(CHAVE, JSON.stringify(db)); return; }
   if (modo !== 'pasta') return;
   definirStatus('Salvando…');
@@ -645,6 +656,7 @@ async function abrirPasta(h) {
   if (await absorverConflitos()) await sincronizar();
   await copiaDiaria();
   if (gerarRecorrencias()) salvar();
+  setTimeout(sincronizarPortal, 1500);
   definirStatus('Dados carregados às ' + horaAgora());
   return true;
 }
@@ -1087,7 +1099,7 @@ function listaClientes() {
 
 function vClientes() {
   return `
-  <div class="cabecalho"><h1>Clientes</h1><button type="button" class="btn" data-acao="novo-cliente">+ Novo cliente</button></div>
+  <div class="cabecalho"><h1>Clientes</h1><div class="acoes">${portalAtivo() ? '<button type="button" class="btn btn-sec" data-acao="portal-importar">Atualizar da Área do Cliente</button>' : ''}<button type="button" class="btn" data-acao="novo-cliente">+ Novo cliente</button></div></div>
   <div class="busca"><input type="search" data-busca="cliBusca" placeholder="Buscar por nome, CPF/CNPJ ou telefone" value="${esc(filtros.cliBusca)}" aria-label="Buscar clientes"></div>
   <div id="lista">${listaClientes()}</div>`;
 }
@@ -1115,6 +1127,7 @@ function vCliente(id) {
     ['Profissão', c.profissao], ['Telefone', fmtTel(c.telefone)], ['E-mail', c.email], ['Endereço', endereco.replace(/^ – /, '')],
   ])}
   ${c.observacoes ? `<section class="cartao"><h2>Observações</h2><p class="texto-longo">${esc(c.observacoes)}</p></section>` : ''}
+  ${secaoPortalCliente(c)}
   ${finCliente(c)}
   <div class="duas">
     <section class="cartao">
@@ -1240,13 +1253,17 @@ function vProcesso(id) {
       <form class="form-andamento" data-form="andamento" data-id="${esc(p.id)}">
         <label>Data<input type="date" name="data" value="${hoje()}" required></label>
         <label>Andamento<textarea name="texto" required maxlength="5000" placeholder="Ex.: Juntada de contestação. Intimação para réplica."></textarea></label>
+        ${portalAtivo() ? '<label class="caixa largo"><input type="checkbox" name="cliente_ve" value="1" checked> <span>Mostrar ao cliente na Área do Cliente <small>(o cliente verá este texto; prefira linguagem simples)</small></span></label>' : ''}
         <div class="largo"><button class="btn btn-pq" type="submit">Registrar andamento</button></div>
       </form>
       ${ands.length ? `<ul class="linha-tempo">${ands.map((a) => `<li>
         <span class="data">${fmtData(a.data)}</span>
         <p>${esc(a.texto)}</p>
+        ${estadoPortalAnd(a)}
         ${listaAnotacoes(p.id, a.id)}
         <span class="acoes-andamento"><button type="button" class="btn-link" data-acao="nova-anotacao" data-processo="${esc(p.id)}" data-andamento="${esc(a.id)}">+ anotação</button>
+        <button type="button" class="btn-link" data-acao="editar-andamento" data-proc="${esc(p.id)}" data-id="${esc(a.id)}">editar</button>
+        ${portalAtivo() ? `<button type="button" class="btn-link" data-acao="and-cliente" data-proc="${esc(p.id)}" data-id="${esc(a.id)}">${a.cliente_ve ? 'ocultar do cliente' : 'mostrar ao cliente'}</button>` : ''}
         <button type="button" class="btn-link perigo" data-acao="excluir-andamento" data-proc="${esc(p.id)}" data-id="${esc(a.id)}">Excluir</button></span>
       </li>`).join('')}</ul>` : '<p class="vazio">Nenhum andamento registrado.</p>'}
     </section>
@@ -1278,6 +1295,7 @@ function vDados() {
   return `
   <h1>Dados e configurações</h1>
   ${onde}
+  ${secaoPortal()}
   ${secaoEscritorio()}
   ${secaoEquipe()}
   <section class="cartao">
@@ -1884,8 +1902,297 @@ function vRecibo(lancId, pagId) {
   </article>`;
 }
 
+/* ---------- Área do Cliente (integração) ----------
+   O app conversa com a Área do Cliente (somorovski-cliente.fly.dev) usando a chave de
+   integração gerada lá pelo titular (Equipe → Integração). A chave fica no arquivo de dados
+   do OneDrive, para valer nos computadores do escritório. Desligado na demonstração. */
+const PORTAL_PADRAO = 'https://somorovski-cliente.fly.dev';
+const CAMPOS_PORTAL = ['nome', 'rg', 'nascimento', 'estado_civil', 'profissao', 'email', 'cep', 'endereco', 'numero', 'complemento', 'cidade', 'uf'];
+const ROTULOS_CAMPOS = { nome: 'nome', doc: 'CPF', rg: 'RG', nascimento: 'nascimento', estado_civil: 'estado civil', profissao: 'profissão', email: 'e-mail', telefone: 'telefone', cep: 'CEP', endereco: 'endereço', numero: 'número', complemento: 'complemento', cidade: 'cidade', uf: 'estado' };
+const portalCfg = () => (db.config && db.config.portal) || null;
+const portalAtivo = () => modo === 'pasta' && !!(portalCfg() && portalCfg().chave);
+const portalUrl = () => ((portalCfg() || {}).url || PORTAL_PADRAO).replace(/\/+$/, '');
+const P = { fichas: {}, carregando: {}, erro: '' };
+const MSG_PORTAL = {
+  'sem-configuracao': 'A Área do Cliente ainda não foi ligada (Dados → Área do Cliente).',
+  'sem-conexao': 'Não foi possível falar com a Área do Cliente. Confira a internet e o endereço.',
+  'chave-invalida': 'A chave de integração está errada ou foi cancelada. Gere outra na Área do Cliente (Equipe) e cole em Dados → Área do Cliente.',
+  bloqueado: 'Muitas tentativas com chave errada. Aguarde 15 minutos.',
+};
+const msgPortal = (e) => MSG_PORTAL[e.message] || `A Área do Cliente respondeu com erro (${e.message}).`;
+
+async function pfetch(caminho, opcoes = {}) {
+  const cfg = portalCfg();
+  if (!cfg || !cfg.chave) throw new Error('sem-configuracao');
+  let r;
+  try {
+    r = await fetch(portalUrl() + '/api/escritorio' + caminho, { ...opcoes, headers: { Authorization: 'Bearer ' + cfg.chave, ...(opcoes.body ? { 'Content-Type': 'application/json' } : {}) } });
+  } catch (e) { throw new Error('sem-conexao'); }
+  if (r.status === 401) throw new Error('chave-invalida');
+  if (r.status === 429) throw new Error('bloqueado');
+  return r;
+}
+async function pjson(caminho, opcoes) {
+  const r = await pfetch(caminho, opcoes);
+  const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.erro || 'http-' + r.status); e.status = r.status; throw e; }
+  return j;
+}
+
+/* Copia para o cliente do app o cadastro preenchido na Área do Cliente.
+   Campos vazios lá não apagam nada aqui. Devolve a lista de campos alterados. */
+function aplicarCadastroPortal(c, pc) {
+  const novos = { doc: fmtDoc(pc.cpf), telefone: pc.ddd && pc.telefone ? fmtTel(pc.ddd + pc.telefone) : '' };
+  for (const k of CAMPOS_PORTAL) novos[k] = pc[k] || '';
+  if (/^\d{8}$/.test(novos.cep)) novos.cep = novos.cep.replace(/^(\d{5})(\d{3})$/, '$1-$2');
+  const mudou = [];
+  for (const [k, v] of Object.entries(novos)) {
+    if (!v) continue;
+    const atual = c[k] || '';
+    const igual = ['doc', 'telefone', 'cep'].includes(k) ? soDigitos(atual) === soDigitos(v) : String(atual).trim() === String(v).trim();
+    if (!igual) { c[k] = v; mudou.push(k); }
+  }
+  c.portal_id = pc.id;
+  c.portal_status = pc.status;
+  return mudou;
+}
+
+async function importarDoPortal() {
+  if (!portalAtivo()) { toast(MSG_PORTAL['sem-configuracao']); return; }
+  toast('Buscando os cadastros na Área do Cliente…');
+  let lista;
+  try { lista = (await pjson('/clientes')).clientes || []; } catch (e) { mostrarAviso('Área do Cliente', `<p>${esc(msgPortal(e))}</p>`); return; }
+  const novos = [], atualizados = [];
+  for (const pc of lista) {
+    const cpf = soDigitos(pc.cpf);
+    let c = db.clientes.find((x) => soDigitos(x.doc) === cpf);
+    if (!c) {
+      c = { id: uid(), tipo: 'PF', nome: pc.nome, origem: 'Área do Cliente', criado_em: agoraISO(), criado_por: usuarioAtual };
+      aplicarCadastroPortal(c, pc);
+      db.clientes.push(tocar(c));
+      novos.push(c);
+      continue;
+    }
+    const antes = `${c.portal_id}|${c.portal_status}`;
+    const m = aplicarCadastroPortal(c, pc);
+    if (m.length) atualizados.push([c, m]);
+    if (m.length || antes !== `${c.portal_id}|${c.portal_status}`) tocar(c);
+  }
+  P.fichas = {};
+  salvar(); render();
+  mostrarAviso('Cadastros da Área do Cliente', `
+    <p>${lista.length} cliente(s) na Área do Cliente.</p>
+    <p><strong>${novos.length}</strong> novo(s) no app${novos.length ? ': ' + novos.map((c) => esc(c.nome)).join(', ') : ''}.</p>
+    <p><strong>${atualizados.length}</strong> com dados atualizados${atualizados.length ? ':' : '.'}</p>
+    ${atualizados.length ? `<ul>${atualizados.map(([c, m]) => `<li>${esc(c.nome)}: ${m.map((k) => ROTULOS_CAMPOS[k] || k).join(', ')}</li>`).join('')}</ul>` : ''}
+    <p class="dica">O que o cliente preencheu na Área do Cliente substitui o que está no app. Campos vazios lá não apagam nada aqui.</p>`);
+}
+
+/* ----- Quadro "Área do Cliente" na ficha do cliente ----- */
+const SIT_PENDENCIA = { aberta: ['Aguardando o cliente', 'aguardando'], enviada: ['Enviada – analisar', 'pendente'], recusada: ['Devolvida ao cliente', 'atrasado'], aceita: ['Recebida', 'pago'], cancelada: ['Cancelada', 'encerrado'] };
+const SIT_ACESSO = { ativo: 'Acesso ativo', convidado: 'Ainda não criou o acesso', bloqueado: 'Acesso bloqueado' };
+const dataPortal = (s) => (s ? new Date(String(s).replace(' ', 'T') + 'Z').toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
+const tamanhoArq = (b) => (b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1).replace('.', ',')} MB`);
+
+function secaoPortalCliente(c) {
+  if (!portalAtivo()) return '';
+  const cpf = soDigitos(c.doc);
+  if (cpf.length !== 11) return '<section class="cartao"><h2>Área do Cliente</h2><p class="vazio">Cadastre o CPF deste cliente para ligá-lo à Área do Cliente.</p></section>';
+  return `<section class="cartao" id="portal-cliente" data-cpf="${cpf}" data-cliente="${esc(c.id)}">${conteudoPortal(c)}</section>`;
+}
+function conteudoPortal(c) {
+  const cpf = soDigitos(c.doc), f = P.fichas[cpf];
+  if (!f || Date.now() - f.em > 2 * 60000) carregarFichaPortal(c);
+  const cab = (extra = '') => `<div class="cab-cartao"><h2>Área do Cliente</h2><span class="acoes">${extra}<button type="button" class="btn-link" data-acao="portal-recarregar" data-id="${esc(c.id)}">atualizar</button></span></div>`;
+  if (!f) return cab() + '<p class="vazio">Carregando…</p>';
+  if (f.erro === 'cliente_nao_encontrado') {
+    return cab() + `<p>Este cliente ainda não está cadastrado na Área do Cliente. <a href="${esc(portalUrl())}/escritorio/clientes/novo" target="_blank" rel="noopener">Cadastrar lá →</a></p>
+      <p class="dica">Os andamentos marcados para o cliente ver ficam aguardando até ele ser cadastrado lá.</p>`;
+  }
+  if (f.erro) return cab() + `<p class="perigo">${esc(f.erro)}</p>`;
+  const pend = f.pendencias || [], docs = f.documentos || [];
+  const abertas = pend.filter((x) => ['aberta', 'enviada', 'recusada'].includes(x.status));
+  const fechadas = pend.filter((x) => !abertas.includes(x));
+  const itemPend = (x) => {
+    const [rot, cls] = SIT_PENDENCIA[x.status] || [x.status, 'pendente'];
+    return `<li><strong>${esc(x.titulo)}</strong> <span class="selo selo-${cls}">${esc(rot)}</span>${x.processo_numero ? ` <span class="li-sub">· ${esc(x.processo_numero)}</span>` : ''}
+      <span class="li-sub">Pedida em ${esc(dataPortal(x.criado_em))}${x.status === 'recusada' && x.motivo_recusa ? ' · motivo da devolução: ' + esc(x.motivo_recusa) : ''}</span></li>`;
+  };
+  const cli = f.cliente || {};
+  return cab(`<a class="btn-link" href="${esc(portalUrl())}/escritorio/clientes/${esc(cli.id)}" target="_blank" rel="noopener">abrir lá</a>`) + `
+    <p class="li-sub">${esc(SIT_ACESSO[cli.status] || cli.status || '')}${cli.atualizado_em ? ' · cadastro atualizado pelo cliente em ' + esc(dataPortal(cli.atualizado_em)) : ''}
+      · <button type="button" class="btn-link" data-acao="portal-cadastro" data-id="${esc(c.id)}">trazer dados cadastrais</button></p>
+    <h3 class="sub-h">Pendências ${abertas.length ? `<span class="contagem">${abertas.length}</span>` : ''}</h3>
+    ${abertas.length ? `<ul class="lista-portal">${abertas.map(itemPend).join('')}</ul>` : '<p class="vazio">Nenhuma pendência em aberto.</p>'}
+    ${fechadas.length ? `<details><summary class="dica" style="cursor:pointer">Concluídas ou canceladas (${fechadas.length})</summary><ul class="lista-portal">${fechadas.map(itemPend).join('')}</ul></details>` : ''}
+    <h3 class="sub-h">Documentos (${docs.length})</h3>
+    ${docs.length ? `<div class="lista-cartao">${docs.map((d) => `<div class="lanc">
+      <span class="lanc-corpo"><span class="li-titulo">${esc(d.nome_original)}</span>
+      <span class="li-sub">${esc([d.descricao, d.pendencia_titulo ? 'pendência: ' + d.pendencia_titulo : '', d.processo_numero].filter(Boolean).join(' · '))}</span></span>
+      <span class="lanc-dir"><span class="li-sub">${d.enviado_por === 'cliente' ? 'Enviado pelo cliente' : 'Enviado pelo escritório'}<br>${esc(dataPortal(d.criado_em))} · ${tamanhoArq(d.tamanho)}</span></span>
+      <button type="button" class="btn btn-sec btn-pq" data-acao="portal-baixar" data-id="${esc(d.id)}" data-nome="${esc(d.nome_original)}">Baixar</button>
+    </div>`).join('')}</div>` : '<p class="vazio">Nenhum documento.</p>'}`;
+}
+async function carregarFichaPortal(c) {
+  const cpf = soDigitos(c.doc);
+  if (P.carregando[cpf]) return;
+  P.carregando[cpf] = true;
+  try { P.fichas[cpf] = { em: Date.now(), ...(await pjson('/clientes/' + cpf)) }; }
+  catch (e) { P.fichas[cpf] = { em: Date.now(), erro: e.message === 'cliente_nao_encontrado' ? e.message : msgPortal(e) }; }
+  finally { P.carregando[cpf] = false; }
+  const el = document.getElementById('portal-cliente');
+  if (el && el.dataset.cpf === cpf) el.innerHTML = conteudoPortal(c);
+}
+async function baixarDocPortal(id, nome) {
+  toast('Baixando…');
+  try {
+    const r = await pfetch('/documentos/' + encodeURIComponent(id));
+    if (!r.ok) throw new Error('http-' + r.status);
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nome || 'documento';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (e) { toast(msgPortal(e)); }
+}
+
+/* ----- Andamentos visíveis ao cliente ----- */
+const LIMITE_PORTAL = 3000;
+const marcaAnd = (a) => a.alterado_em || a.criado_em || '-';
+let filaRemoverPortal = (() => { try { return JSON.parse(lerLocal('somorovski-portal-remover') || '[]'); } catch (e) { return []; } })();
+function lembrarRemocaoPortal(ref) {
+  if (!filaRemoverPortal.includes(ref)) filaRemoverPortal.push(ref);
+  gravarLocal('somorovski-portal-remover', JSON.stringify(filaRemoverPortal));
+}
+const ERROS_AND = { sem_cpf: 'cliente sem CPF no app', sem_numero: 'processo sem número', processo_sem_numero: 'processo sem número', cliente_nao_encontrado: 'cliente não está na Área do Cliente', dados_invalidos: 'data ou texto inválido' };
+function estadoPortalAnd(a) {
+  if (!portalAtivo() || !a.cliente_ve) return '';
+  if (a.portal_erro) return `<span class="selo selo-atrasado" title="Não foi publicado na Área do Cliente">Cliente não vê: ${esc(ERROS_AND[a.portal_erro] || 'erro ao enviar')}</span>`;
+  if (a.portal_sinc === marcaAnd(a)) return '<span class="selo selo-pago">Visível ao cliente</span>';
+  return '<span class="selo selo-pendente">Enviando ao cliente…</span>';
+}
+
+let sincPortal = false, timerPortal = null;
+function agendarSincPortal() { clearTimeout(timerPortal); timerPortal = setTimeout(sincronizarPortal, 3000); }
+async function sincronizarPortal() {
+  if (!portalAtivo() || sincPortal) return;
+  sincPortal = true;
+  let mudou = false, erroGeral = '';
+  try {
+    for (const ref of filaRemoverPortal.slice()) {
+      await pfetch('/andamentos/' + encodeURIComponent(ref), { method: 'DELETE' });
+      filaRemoverPortal = filaRemoverPortal.filter((x) => x !== ref);
+      gravarLocal('somorovski-portal-remover', JSON.stringify(filaRemoverPortal));
+    }
+    for (const p of db.processos) {
+      const c = cliente(p.cliente_id);
+      for (const a of p.andamentos || []) {
+        if (a.cliente_ve) {
+          if (a.portal_sinc === marcaAnd(a) && !a.portal_erro) continue;
+          const cpf = c ? soDigitos(c.doc) : '';
+          let erro = cpf.length !== 11 ? 'sem_cpf' : !soDigitos(p.numero) ? 'sem_numero' : '';
+          if (!erro) {
+            try {
+              await pjson('/andamentos/' + encodeURIComponent(a.id), { method: 'PUT', body: JSON.stringify({
+                cpf, data: a.data, descricao: a.texto,
+                processo: { numero: p.numero, tribunal: [p.tribunal, p.orgao].filter(Boolean).join(' – '), tipo_acao: p.acao || p.area || '', parte_contraria: p.parte_contraria || '' },
+              }) });
+              a.portal_sinc = marcaAnd(a);
+              mudou = true;
+            } catch (e) {
+              if (e.status === 404 || e.status === 400) erro = e.message; else throw e;
+            }
+          }
+          if ((a.portal_erro || '') !== erro) { a.portal_erro = erro; mudou = true; }
+        } else if (a.portal_sinc) {
+          await pfetch('/andamentos/' + encodeURIComponent(a.id), { method: 'DELETE' });
+          delete a.portal_sinc; a.portal_erro = '';
+          mudou = true;
+        }
+      }
+    }
+  } catch (e) { erroGeral = msgPortal(e); }
+  finally { sincPortal = false; }
+  const erroMudou = P.erro !== erroGeral;
+  P.erro = erroGeral;
+  if (mudou) salvar({ doPortal: true });
+  if (mudou || erroMudou) { const s = rotaAtual().sec; if (s === 'processos' || s === 'dados') renderSeguro(); }
+}
+
+function formAndamento(procId, andId) {
+  const p = processo(procId), a = p && (p.andamentos || []).find((x) => x.id === andId);
+  if (!a) return;
+  abrirForm({
+    titulo: 'Editar andamento',
+    valores: { ...a, cliente_ve: !!a.cliente_ve },
+    secoes: [{ campos: [
+      { n: 'data', r: 'Data', t: 'date', req: true },
+      { n: 'texto', r: 'Andamento', t: 'textarea', req: true, largo: true, rows: 5, max: 5000 },
+      ...(portalAtivo() ? [{ n: 'cliente_ve', r: 'Mostrar ao cliente na Área do Cliente', t: 'checkbox' }, { n: 'x', t: 'nota', r: `O cliente vê até ${LIMITE_PORTAL} caracteres; prefira linguagem simples.` }] : []),
+    ] }],
+    aoSalvar: (d) => {
+      Object.assign(a, { data: d.data, texto: d.texto.trim(), alterado_em: agoraISO(), editado_por: usuarioAtual });
+      if (portalAtivo()) a.cliente_ve = d.cliente_ve === '1';
+      tocar(p);
+    },
+  });
+}
+
+/* ----- Quadro em Dados ----- */
+function secaoPortal() {
+  if (modo !== 'pasta') return '<section class="cartao"><h2>Área do Cliente</h2><p class="dica">A ligação com a Área do Cliente fica disponível quando o app está usando a pasta do OneDrive (fora da demonstração).</p></section>';
+  const cfg = portalCfg() || {};
+  return `<section class="cartao">
+    <div class="cab-cartao"><h2>Área do Cliente</h2>${cfg.chave ? '<span class="selo selo-pago">Ligada</span>' : '<span class="selo selo-encerrado">Desligada</span>'}</div>
+    <p class="dica">Liga este app à Área do Cliente (${esc(portalUrl())}) para trazer cadastros, pendências e documentos dos clientes e publicar andamentos para eles. A chave fica no arquivo de dados do OneDrive, então vale nos computadores do escritório.</p>
+    ${P.erro ? `<div class="aviso-erro">${esc(P.erro)}</div>` : ''}
+    ${cfg.chave ? `<p class="li-sub">Chave terminada em …${esc(cfg.chave.slice(-4))}.</p>` : `<ol class="passos">
+      <li>Entre na Área do Cliente com a conta titular e vá em <strong>Equipe</strong>.</li>
+      <li>Em “Integração com o app do escritório”, clique em <strong>Gerar chave</strong> e depois em <strong>Copiar chave</strong>.</li>
+      <li>Volte aqui, clique em <strong>Ligar à Área do Cliente</strong> e cole a chave.</li></ol>`}
+    <div class="acoes"><button type="button" class="btn btn-pq" data-acao="portal-configurar">${cfg.chave ? 'Trocar a chave' : 'Ligar à Área do Cliente'}</button>
+    ${cfg.chave ? '<button type="button" class="btn btn-sec btn-pq" data-acao="portal-testar">Testar conexão</button><button type="button" class="btn-link perigo" data-acao="portal-desligar">Desligar</button>' : ''}</div>
+  </section>`;
+}
+function formPortal() {
+  abrirForm({
+    titulo: 'Ligar à Área do Cliente',
+    valores: { url: portalUrl(), chave: '' },
+    secoes: [{ campos: [
+      { n: 'chave', r: 'Chave de integração', req: true, largo: true, attrs: 'autocomplete="off" spellcheck="false" placeholder="sca_…"' },
+      { n: 'url', r: 'Endereço da Área do Cliente', largo: true, attrs: 'spellcheck="false"' },
+    ] }],
+    aoSalvar: (d) => {
+      const chave = (d.chave || '').trim();
+      if (!/^sca_[A-Za-z0-9_-]{20,}$/.test(chave)) { alert('A chave deve começar com “sca_”. Copie de novo na Área do Cliente (Equipe → Integração).'); return false; }
+      gravarConfig({ portal: { url: (d.url || PORTAL_PADRAO).trim().replace(/\/+$/, ''), chave } });
+      P.fichas = {};
+      setTimeout(testarPortal, 300);
+    },
+  });
+}
+async function testarPortal() {
+  try {
+    const j = await pjson('/teste');
+    P.erro = '';
+    toast(`Conectado à Área do Cliente: ${j.clientes} cliente(s) cadastrado(s) lá.`);
+    agendarSincPortal();
+  } catch (e) { P.erro = msgPortal(e); toast(P.erro); }
+  if (rotaAtual().sec === 'dados') render();
+}
+
+/* Janela só de aviso (sem salvar). */
+function mostrarAviso(titulo, htmlCorpo) {
+  $('#modal-titulo').textContent = titulo;
+  $('#modal-corpo').innerHTML = htmlCorpo;
+  $('#modal-rodape').innerHTML = '<button type="button" class="btn" data-acao="fechar-modal">Fechar</button>';
+  aoEnviarModal = null;
+  const m = $('#modal');
+  if (!modalAberto()) { if (m.showModal) m.showModal(); else m.setAttribute('open', ''); }
+}
+
 /* ---------- Agenda ---------- */
-const agenda = { visao: 'semana', ref: hoje(), resp: '' };
+const agenda ={ visao: 'semana', ref: hoje(), resp: '' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const corSegura = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : 'var(--malva)');
@@ -2518,6 +2825,32 @@ document.addEventListener('click', (e) => {
       break;
     case 'excluir-pagamento': excluirPagamento(b.dataset.lanc, id); break;
     case 'nova-anotacao': formAnotacao(null, b.dataset.processo, b.dataset.andamento || ''); break;
+    case 'editar-andamento': formAndamento(b.dataset.proc, id); break;
+    case 'and-cliente': {
+      const p = processo(b.dataset.proc), a = p && (p.andamentos || []).find((x) => x.id === id);
+      if (!a) break;
+      if (a.cliente_ve && a.portal_sinc && !confirm('Ocultar este andamento? Ele sai da Área do Cliente.')) break;
+      a.cliente_ve = !a.cliente_ve; a.alterado_em = agoraISO(); tocar(p);
+      salvar(); render(); toast(a.cliente_ve ? 'O andamento vai aparecer para o cliente.' : 'O andamento vai sair da Área do Cliente.');
+      break;
+    }
+    case 'portal-configurar': formPortal(); break;
+    case 'portal-testar': testarPortal(); break;
+    case 'portal-desligar':
+      if (!confirm('Desligar a Área do Cliente deste app? Os andamentos já publicados continuam lá. A chave continua válida até ser cancelada na Área do Cliente (Equipe).')) break;
+      gravarConfig({ portal: null }); P.fichas = {}; P.erro = ''; salvar(); render();
+      break;
+    case 'portal-importar': importarDoPortal(); break;
+    case 'portal-recarregar': { const c = cliente(id); if (c) { delete P.fichas[soDigitos(c.doc)]; const el = document.getElementById('portal-cliente'); if (el) el.innerHTML = conteudoPortal(c); } break; }
+    case 'portal-cadastro': {
+      const c = cliente(id), f = c && P.fichas[soDigitos(c.doc)];
+      if (!f || !f.cliente) break;
+      const m = aplicarCadastroPortal(c, f.cliente);
+      tocar(c); salvar(); render();
+      toast(m.length ? 'Atualizado: ' + m.map((k) => ROTULOS_CAMPOS[k] || k).join(', ') + '.' : 'Os dados já estavam iguais aos da Área do Cliente.');
+      break;
+    }
+    case 'portal-baixar': baixarDocPortal(id, b.dataset.nome); break;
     case 'editar-anotacao': formAnotacao(id); break;
     case 'excluir-anotacao':
       if (!confirm('Excluir esta anotação?')) break;
@@ -2578,6 +2911,7 @@ document.addEventListener('click', (e) => {
     case 'excluir-processo': {
       const p = processo(id); if (!p) break;
       if (!confirm(`Excluir o processo ${p.numero || 'sem número'}, com seus prazos e andamentos? Isso não pode ser desfeito.`)) break;
+      (p.andamentos || []).filter((a) => a.portal_sinc).forEach((a) => lembrarRemocaoPortal(a.id));
       db.processos = db.processos.filter((x) => x.id !== id);
       anotarExclusao(id);
       db.prazos.filter((z) => z.processo_id === id).forEach((z) => anotarExclusao(z.id));
@@ -2589,7 +2923,9 @@ document.addEventListener('click', (e) => {
     }
     case 'excluir-andamento': {
       const p = processo(b.dataset.proc); if (!p) break;
-      if (!confirm('Excluir este andamento (e as anotações dele)?')) break;
+      const and = (p.andamentos || []).find((a) => a.id === id);
+      if (!confirm(and && and.portal_sinc ? 'Excluir este andamento (e as anotações dele)? Ele também sai da Área do Cliente.' : 'Excluir este andamento (e as anotações dele)?')) break;
+      if (and && and.portal_sinc) lembrarRemocaoPortal(id);
       p.andamentos = (p.andamentos || []).filter((a) => a.id !== id); anotarExclusao(id);
       db.anotacoes.filter((n) => n.andamento_id === id).forEach((n) => anotarExclusao(n.id));
       db.anotacoes = db.anotacoes.filter((n) => n.andamento_id !== id);
@@ -2622,7 +2958,8 @@ document.addEventListener('submit', (e) => {
   const p = processo(f.dataset.id); if (!p) return;
   const dados = Object.fromEntries(new FormData(f));
   if (!dados.texto.trim()) return;
-  (p.andamentos = p.andamentos || []).push({ id: uid(), data: dados.data, texto: dados.texto.trim(), por: usuarioAtual, criado_em: agoraISO() });
+  (p.andamentos = p.andamentos || []).push({ id: uid(), data: dados.data, texto: dados.texto.trim(), por: usuarioAtual, criado_em: agoraISO(), cliente_ve: portalAtivo() && dados.cliente_ve === '1' });
+  tocar(p);
   salvar(); render(); toast('Andamento registrado.');
 });
 
@@ -2683,6 +3020,7 @@ setInterval(() => {
   document.querySelectorAll('[data-crono]').forEach((el) => { el.textContent = c ? fmtCrono(Date.now() - c.inicio) : ''; });
 }, 1000);
 setInterval(() => { if (!document.hidden) sincronizarGoogle(); }, 3 * 60000);
+setInterval(() => { if (!document.hidden) sincronizarPortal(); }, 3 * 60000);
 if (G.email) carregarGIS().catch(() => {});
 
 async function iniciar() {
