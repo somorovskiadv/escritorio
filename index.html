@@ -245,6 +245,55 @@ label.anexar { cursor: pointer; display: inline; margin: 0; font-weight: 400; }
 .contador { display: block; text-align: right; font-size: .8rem; color: var(--suave); margin-top: 3px; font-weight: 400; }
 .contador.no-limite { color: var(--erro); font-weight: 600; }
 
+/* Documentos gerados (folha A4 com timbrado) */
+.doc-folha { --tam: 10.5pt; background: #fff; width: 210mm; max-width: 100%; margin: 0 auto; box-shadow: 0 2px 14px rgba(0,0,0,.12); color: #333; font-family: "Century Gothic", "URW Gothic", "Avant Garde", "Questrial", system-ui, sans-serif; font-size: var(--tam); line-height: 1.5; }
+.doc-pagina { width: 100%; border-collapse: collapse; }
+.doc-pagina > thead td, .doc-pagina > tfoot td, .doc-pagina > tbody > tr > td { padding: 0; }
+.doc-cab img { display: block; width: 100%; height: auto; }
+.doc-corpo { padding: 9mm 25mm 6mm; }
+.doc-rod { text-align: center; font-size: 8pt; font-weight: 700; color: #1a1a1a; padding: 4mm 25mm 2mm; line-height: 1.4; }
+.doc-rod .i { font-style: italic; }
+.dc-titulo { text-align: center; font-weight: 700; margin: 0 0 1.4em; }
+.dc-par { text-align: justify; margin: 0 0 1em; line-height: 1.8; }
+.dc-direita { text-align: right; margin: 1em 0 1.6em; }
+.dc-centro { text-align: center; margin: 0 0 .6em; }
+.dc-simples { margin: 0 0 .6em; color: #1a1a1a; }
+.dc-assinaturas { display: flex; justify-content: space-around; gap: 10mm; flex-wrap: wrap; margin-top: 2em; page-break-inside: avoid; break-inside: avoid; }
+.dc-ass { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 60mm; }
+.dc-ass .b { font-weight: 700; } .dc-ass .i { font-style: italic; color: #666; margin-bottom: .4em; }
+.tipo-contrato .doc-corpo { font-size: 10pt; color: #1a1a1a; }
+.dc-tcontrato { text-align: center; color: #9b8591; font-weight: 700; font-size: 15pt; line-height: 1.35; margin: 0 0 1.6em; }
+.dc-tcontrato span { display: block; }
+.dc-secao { background: #9b8591; color: #fff; font-weight: 700; padding: 2.2mm 3mm; margin: 1.4em 0 .8em; break-after: avoid; page-break-after: avoid; }
+.dc-partes { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; font-size: 9pt; color: #5c5058; }
+.dc-parte { background: #f5f0f3; border: 1px solid #d9ced4; padding: 2.5mm 3mm; }
+.dc-parte-t { color: #9b8591; font-weight: 700; margin-bottom: 1.5mm; }
+.dc-caixa { background: #f5f0f3; border: 1px solid #d9ced4; border-left: 3px solid #9b8591; padding: 3mm; }
+.dc-caixa strong { color: #9b8591; font-size: 9pt; }
+.dc-valor { margin: .2em 0 .4em; font-weight: 700; } .dc-valor { color: #9b8591; } .dc-valor strong { color: #1a1a1a; }
+.dc-tparcelas { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin: .4em 0 1em; break-inside: avoid; page-break-inside: avoid; }
+.dc-tparcelas th { background: #9b8591; color: #fff; text-align: left; padding: 1.8mm 3mm; font-size: 9pt; }
+.dc-tparcelas td { border: 1px solid #d9ced4; padding: 1.8mm 3mm; }
+.dc-tparcelas tbody tr:nth-child(odd) td { background: #f5f0f3; }
+.dc-tparcelas .dir { text-align: right; } .dc-tparcelas .ctr { text-align: center; }
+.dc-tparcelas tfoot td { background: #efefef; } .dc-tparcelas tfoot .tot { background: #d4c2cb; color: #9b8591; }
+.dc-aviso { background: #fff8e6; border: 1.5px solid #b8860b; color: #6b4c00; padding: 3mm; font-size: 9pt; margin: 1em 0; break-inside: avoid; }
+.dc-aviso strong { color: #b8860b; }
+.dc-cl { display: grid; grid-template-columns: 15mm 1fr; margin: 0 0 3mm; break-inside: avoid; page-break-inside: avoid; }
+.dc-cl-n { background: #9b8591; color: #fff; font-weight: 700; font-size: 9pt; text-align: center; padding: 2mm 1mm; align-self: start; }
+.dc-cl-t { background: #efefef; font-weight: 700; font-size: 9.5pt; padding: 2mm 3mm; }
+.dc-cl-c p { margin: 2mm 3mm; text-align: justify; line-height: 1.45; }
+.ajuda-campos { background: var(--malva-claro); border-radius: 8px; padding: 10px 14px; margin: 0 0 16px; font-size: .9rem; }
+.ajuda-campos summary { cursor: pointer; font-weight: 600; color: var(--malva-escuro); }
+.ajuda-campos p { margin: 8px 0; }
+@media print {
+  .doc-folha { page: documento; box-shadow: none; width: auto; max-width: none; }
+  @page documento { size: A4; margin: 0 0 11mm 0; @bottom-right { content: "Página " counter(page) " de " counter(pages); font: italic 8pt "Century Gothic", sans-serif; color: #333; margin-right: 25mm; } }
+  .doc-pagina > thead { display: table-header-group; } .doc-pagina > tfoot { display: table-footer-group; }
+  .dc-partes { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) { .doc-corpo { padding: 6mm 6mm; } .dc-partes { grid-template-columns: 1fr; } }
+
 /* Horas */
 .crono { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; border-color: var(--malva); box-shadow: 0 0 0 3px var(--malva-claro); }
 .crono-tempo { font-family: var(--serifa); font-size: 2.4rem; font-weight: 700; color: var(--malva-escuro); font-variant-numeric: lining-nums tabular-nums; }
@@ -398,6 +447,7 @@ label.caixa input { width: auto; margin-top: 4px; }
 </dialog>
 <div class="toast" id="toast" role="status"></div>
 
+<script src="documentos.js"></script>
 <script>
 'use strict';
 
@@ -489,8 +539,8 @@ let ultimaMod = 0;         // data de modificação do arquivo na última leitur
 let statusSync = '';
 let erroSync = '';
 
-const COLECOES = ['clientes', 'processos', 'prazos', 'lancamentos', 'recorrencias', 'horas', 'anotacoes'];
-function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], lancamentos: [], recorrencias: [], horas: [], anotacoes: [], excluidos: {}, config: {} }; }
+const COLECOES = ['clientes', 'processos', 'prazos', 'lancamentos', 'recorrencias', 'horas', 'anotacoes', 'documentos'];
+function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], lancamentos: [], recorrencias: [], horas: [], anotacoes: [], documentos: [], excluidos: {}, config: {} }; }
 let db = vazio();
 const agoraISO = () => new Date().toISOString();
 function tocar(r) { r.alterado_em = agoraISO(); return r; }
@@ -532,11 +582,11 @@ function mesclar(a, b) {
   const config = ((a.config && a.config.alterado_em) || '') > ((b.config && b.config.alterado_em) || '') ? a.config : (b.config || a.config);
   return {
     versao: 1, criado_em: a.criado_em || b.criado_em, config: config || {},
-    clientes: col('clientes'), processos, prazos: col('prazos'), lancamentos: col('lancamentos'), recorrencias: col('recorrencias'), horas: col('horas'), anotacoes: col('anotacoes'), excluidos: exc,
+    clientes: col('clientes'), processos, prazos: col('prazos'), lancamentos: col('lancamentos'), recorrencias: col('recorrencias'), horas: col('horas'), anotacoes: col('anotacoes'), documentos: col('documentos'), excluidos: exc,
     atualizado_em: [a.atualizado_em || '', b.atualizado_em || ''].sort().pop(),
   };
 }
-const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.lancamentos, d.recorrencias, d.horas, d.anotacoes, d.config]);
+const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.lancamentos, d.recorrencias, d.horas, d.anotacoes, d.documentos, d.config]);
 
 /* Guarda a pasta escolhida no navegador, para não precisar escolher de novo. */
 function guardaPasta(op, valor) {
@@ -1123,7 +1173,7 @@ function vCliente(id) {
   const idsProc = new Set(procs.map((p) => p.id));
   const prazosCli = db.prazos.filter((p) => idsProc.has(p.processo_id) && p.status !== 'cumprido').sort(ordPrazo);
   const tel = soDigitos(c.telefone);
-  const endereco = [c.endereco, c.numero, c.complemento].filter(Boolean).join(', ') + (c.cidade ? ` – ${c.cidade}${c.uf ? '/' + c.uf : ''}` : '') + (c.cep ? ` · CEP ${c.cep}` : '');
+  const endereco = [c.endereco, c.numero, c.complemento, c.bairro].filter(Boolean).join(', ') + (c.cidade ? ` – ${c.cidade}${c.uf ? '/' + c.uf : ''}` : '') + (c.cep ? ` · CEP ${c.cep}` : '');
   return `
   <p class="migalha"><a href="#/clientes">Clientes</a> /</p>
   <div class="cabecalho">
@@ -1135,11 +1185,12 @@ function vCliente(id) {
     </div>
   </div>
   ${ficha([
-    [c.tipo === 'PJ' ? 'CNPJ' : 'CPF', fmtDoc(c.doc)], ['RG', c.rg], ['Nascimento', fmtData(c.nascimento)], ['Estado civil', c.estado_civil],
+    [c.tipo === 'PJ' ? 'CNPJ' : 'CPF', fmtDoc(c.doc)], ['RG', c.rg], ['Nacionalidade', c.nacionalidade], ['Nascimento', fmtData(c.nascimento)], ['Estado civil', c.estado_civil],
     ['Profissão', c.profissao], ['Telefone', fmtTel(c.telefone)], ['E-mail', c.email], ['Endereço', endereco.replace(/^ – /, '')],
   ])}
   ${c.observacoes ? `<section class="cartao"><h2>Observações</h2><p class="texto-longo">${esc(c.observacoes)}</p></section>` : ''}
   ${secaoPortalCliente(c)}
+  ${secaoDocsCliente(c)}
   ${finCliente(c)}
   <div class="duas">
     <section class="cartao">
@@ -1636,7 +1687,7 @@ function finCliente(c) {
 }
 
 /* ---------- Equipe e dados do escritório ---------- */
-const escritorio = () => ({ nome: 'Somorovski Advocacia', documento: '', registro: '', endereco: '', cidade: '', uf: '', telefone: '', email: '', valor_hora: '', ...((db.config && db.config.escritorio) || {}) });
+const escritorio = () => ({ nome: 'Somorovski Advocacia', documento: '', registro: '', endereco: '', cep: '', cidade: '', uf: '', telefone: '', email: '', valor_hora: '', ...((db.config && db.config.escritorio) || {}) });
 function gravarConfig(parcial) { db.config = { ...(db.config || {}), ...parcial, alterado_em: agoraISO() }; }
 
 function secaoEquipe() {
@@ -1646,7 +1697,7 @@ function secaoEquipe() {
     <p class="dica">Quem aparece em “Responsável”, no seletor do topo e nos recibos. Quem sai do escritório pode ser desativado: o histórico continua com o nome dela.</p>
     <div class="lista-cartao">${lista.map((u) => `<div class="lanc ${u.ativo === false ? 'pago' : ''}">
       <button type="button" class="lanc-corpo" data-acao="editar-usuario" data-id="${esc(u.id)}"><span class="li-titulo">${esc(u.nome)}${u.ativo === false ? ' (desativado)' : ''}</span>
-      <span class="li-sub">${esc([u.nome_completo, u.oab ? 'OAB ' + u.oab : '', u.email].filter(Boolean).join(' · ') || 'Clique para completar nome completo e OAB (usados nos recibos)')}</span></button>
+      <span class="li-sub">${esc([u.nome_completo, u.oab ? 'OAB ' + u.oab : '', u.cpf ? 'CPF ' + u.cpf : '', u.email].filter(Boolean).join(' · ') || 'Clique para completar nome completo, OAB e CPF (usados nos recibos e documentos)')}</span></button>
       <span></span><button type="button" class="btn btn-sec btn-pq" data-acao="editar-usuario" data-id="${esc(u.id)}">Editar</button>
     </div>`).join('')}</div>
     <p class="dica">Para uma pessoa nova usar o app no computador dela, compartilhe com ela a pasta do escritório no OneDrive (com permissão de edição) e peça para abrir o app e escolher essa pasta.</p>
@@ -1662,6 +1713,9 @@ function formUsuario(id) {
       { n: 'nome', r: 'Como aparece no app', req: true, attrs: 'maxlength="40" placeholder="Ex.: Dra. Ana"' },
       { n: 'nome_completo', r: 'Nome completo', attrs: 'maxlength="120"' },
       { n: 'oab', r: 'Inscrição na OAB', attrs: 'maxlength="30" placeholder="Ex.: DF 12.345"' },
+      { n: 'cpf', r: 'CPF', attrs: 'inputmode="numeric" data-mascara="doc" maxlength="14"' },
+      { n: 'nacionalidade', r: 'Nacionalidade', attrs: 'maxlength="40" placeholder="Ex.: brasileira"' },
+      { n: 'genero', r: 'Gênero', dica: '(para os documentos: advogada/advogado)', t: 'select', op: [['F', 'Feminino'], ['M', 'Masculino']] },
       { n: 'email', r: 'E-mail', t: 'email', attrs: 'maxlength="120"' },
       { n: 'ativo', r: 'Ativo (aparece nas listas de responsável)', t: 'checkbox' },
     ] }],
@@ -1677,17 +1731,18 @@ function secaoEscritorio() {
   const e = escritorio();
   return `<section class="cartao">
     <div class="cab-cartao"><h2>Dados do escritório</h2><button type="button" class="btn btn-sec btn-pq" data-acao="editar-escritorio">Editar</button></div>
-    ${ficha([['Nome', e.nome], ['CNPJ / CPF', e.documento], ['Registro na OAB', e.registro], ['Endereço', [e.endereco, e.cidade && e.cidade + (e.uf ? '/' + e.uf : '')].filter(Boolean).join(' – ')], ['Telefone', e.telefone], ['E-mail', e.email], ['Valor da hora', e.valor_hora ? fmtMoeda(e.valor_hora) : '']]) || '<p class="vazio">Preencha para aparecer no cabeçalho dos recibos.</p>'}
+    ${ficha([['Nome', e.nome], ['CNPJ / CPF', e.documento], ['Registro na OAB', e.registro], ['Endereço', [e.endereco, e.cep && 'CEP ' + e.cep, e.cidade && e.cidade + (e.uf ? '/' + e.uf : '')].filter(Boolean).join(' – ')], ['Telefone', e.telefone], ['E-mail', e.email], ['Valor da hora', e.valor_hora ? fmtMoeda(e.valor_hora) : '']]) || '<p class="vazio">Preencha para aparecer no cabeçalho dos recibos.</p>'}
   </section>`;
 }
 function formEscritorio() {
   abrirForm({
     titulo: 'Dados do escritório', valores: escritorio(),
-    secoes: [{ legenda: 'Aparecem no cabeçalho dos recibos', campos: [
+    secoes: [{ legenda: 'Aparecem nos recibos, procurações e contratos', campos: [
       { n: 'nome', r: 'Nome', req: true, largo: true },
       { n: 'documento', r: 'CNPJ ou CPF', attrs: 'inputmode="numeric" data-mascara="doc" maxlength="18"' },
       { n: 'registro', r: 'Registro na OAB', attrs: 'placeholder="Ex.: OAB/DF 70.254"' },
       { n: 'endereco', r: 'Endereço', largo: true },
+      { n: 'cep', r: 'CEP', attrs: 'inputmode="numeric" data-mascara="cep" maxlength="9"' },
       { n: 'cidade', r: 'Cidade' },
       { n: 'uf', r: 'Estado', t: 'select', op: UFS },
       { n: 'telefone', r: 'Telefone / WhatsApp', attrs: 'inputmode="numeric" data-mascara="tel" maxlength="15"' },
@@ -2515,6 +2570,8 @@ const camposCliente = () => [
   { legenda: 'Identificação', campos: [
     { n: 'nome', r: 'Nome completo ou razão social', req: true, largo: true, attrs: 'maxlength="150"' },
     { n: 'tipo', r: 'Tipo', t: 'select', op: [['PF', 'Pessoa física'], ['PJ', 'Pessoa jurídica']], padrao: 'PF', vazio: false },
+    { n: 'genero', r: 'Gênero', dica: '(para os documentos: portadora/portador…)', t: 'select', op: [['F', 'Feminino'], ['M', 'Masculino']] },
+    { n: 'nacionalidade', r: 'Nacionalidade', attrs: 'maxlength="40" placeholder="Ex.: brasileira"' },
     { n: 'doc', r: 'CPF ou CNPJ', attrs: 'inputmode="numeric" data-mascara="doc" maxlength="18"' },
     { n: 'rg', r: 'RG', attrs: 'maxlength="30"' },
     { n: 'nascimento', r: 'Data de nascimento', t: 'date' },
@@ -2530,6 +2587,7 @@ const camposCliente = () => [
     { n: 'endereco', r: 'Endereço', largo: true, attrs: 'maxlength="150"' },
     { n: 'numero', r: 'Número', attrs: 'maxlength="10"' },
     { n: 'complemento', r: 'Complemento', attrs: 'maxlength="60"' },
+    { n: 'bairro', r: 'Bairro', attrs: 'maxlength="80"' },
     { n: 'cidade', r: 'Cidade', attrs: 'maxlength="80"' },
     { n: 'uf', r: 'Estado', t: 'select', op: UFS },
   ] },
@@ -2616,72 +2674,87 @@ const novoLanc = (dados) => tocar({ id: uid(), criado_em: agoraISO(), criado_por
 function diaDe(iso) { return Number(iso.slice(8, 10)); }
 function mesmaDataMesesDepois(iso, n) { return diaNoMes(somaMeses(mesDe(iso), n), diaDe(iso)); }
 
+/* Campos do plano de honorários (usados nos Honorários do financeiro e no Contrato). */
+const secoesPlanoHonorarios = () => [
+  { legenda: 'Honorários contratuais', campos: [
+    { n: 'forma', r: 'Forma', t: 'select', vazio: false, op: [['avista', 'À vista'], ['parcelado', 'Parcelado'], ['exito', 'Êxito (percentual)'], ['nenhum', 'Nenhum (só mensalidade e/ou sucumbência)']] },
+    { n: 'valor_avista', r: 'Valor (R$)', t: 'number', attrs: 'min="0" step="0.01" required', se: 'forma=avista' },
+    { n: 'venc_avista', r: 'Vencimento', t: 'date', attrs: 'required', se: 'forma=avista' },
+    { n: 'ja_pago', r: 'Já foi pago', t: 'checkbox', se: 'forma=avista' },
+    { n: 'valor_total', r: 'Valor total (R$)', t: 'number', attrs: 'min="0" step="0.01" required', se: 'forma=parcelado' },
+    { n: 'entrada', r: 'Entrada (R$)', dica: '(opcional)', t: 'number', attrs: 'min="0" step="0.01"', se: 'forma=parcelado' },
+    { n: 'venc_entrada', r: 'Vencimento da entrada', t: 'date', se: 'forma=parcelado' },
+    { n: 'parcelas', r: 'Número de parcelas', dica: '(sem contar a entrada)', t: 'number', attrs: 'min="1" max="120" step="1" required', se: 'forma=parcelado' },
+    { n: 'venc_parcela1', r: 'Vencimento da 1ª parcela', dica: '(as demais, no mesmo dia dos meses seguintes)', t: 'date', attrs: 'required', se: 'forma=parcelado' },
+    { n: 'percentual', r: 'Percentual do êxito (%)', t: 'number', attrs: 'min="0" max="100" step="0.1" required', se: 'forma=exito' },
+    { n: 'base_exito', r: 'Proveito econômico estimado (R$)', dica: '(opcional, para estimar o valor)', t: 'number', attrs: 'min="0" step="0.01"', se: 'forma=exito' },
+    { n: 'nota_exito', r: 'O êxito fica como “aguarda resultado”, sem data. Quando o processo terminar, abra o lançamento e informe o valor e a data.', t: 'nota', se: 'forma=exito' },
+  ] },
+  { legenda: 'Mensalidade', campos: [
+    { n: 'tem_mensalidade', r: 'Este cliente também paga mensalidade', t: 'checkbox' },
+    { n: 'valor_mensal', r: 'Valor mensal (R$)', t: 'number', attrs: 'min="0" step="0.01" required', se: 'tem_mensalidade' },
+    { n: 'dia_mensal', r: 'Dia do vencimento', t: 'number', attrs: 'min="1" max="31" step="1" required', se: 'tem_mensalidade' },
+    { n: 'inicio_mensal', r: 'Primeiro mês', t: 'month', attrs: 'required', se: 'tem_mensalidade' },
+    { n: 'fim_mensal', r: 'Último mês', dica: '(deixe vazio se não tiver prazo)', t: 'month', se: 'tem_mensalidade' },
+  ] },
+  { legenda: 'Sucumbência', campos: [
+    { n: 'tem_sucumbencia', r: 'Registrar sucumbência a receber neste processo', t: 'checkbox' },
+    { n: 'valor_sucumbencia', r: 'Valor estimado (R$)', dica: '(opcional)', t: 'number', attrs: 'min="0" step="0.01"', se: 'tem_sucumbencia' },
+  ] },
+];
+const valoresPlanoPadrao = (H = hoje()) => ({ forma: 'avista', venc_avista: H, venc_entrada: H, parcelas: 3, venc_parcela1: somaDias(H, 30), dia_mensal: 10, inicio_mensal: mesDe(H) });
+
+/* Lança no financeiro os honorários de um plano. Devolve uma mensagem de erro, ou '' se deu certo. */
+function lancarHonorarios(d, extra = {}) {
+    const proc = d.processo_id && processo(d.processo_id);
+    const ref = proc ? ` – ${proc.numero || proc.acao || 'processo'}` : '';
+    const base = { tipo: 'receita', cliente_id: d.cliente_id, processo_id: d.processo_id || '', observacoes: d.observacoes || '' };
+    const novos = [];
+    let recorr = null;
+    if (d.forma === 'avista') {
+      novos.push(novoLanc({ ...base, categoria: 'Honorários à vista', descricao: 'Honorários' + ref, valor: num(d.valor_avista), vencimento: d.venc_avista, status: d.ja_pago ? 'pago' : 'pendente', pago_em: d.ja_pago ? d.venc_avista : '' }));
+    } else if (d.forma === 'parcelado') {
+      const total = num(d.valor_total), entrada = num(d.entrada), n = Math.max(1, Math.round(num(d.parcelas)));
+      if (entrada >= total) { return 'A entrada precisa ser menor que o valor total.'; }
+      const serie = uid(), valorParc = round2((total - entrada) / n);
+      if (entrada) novos.push(novoLanc({ ...base, serie_id: serie, categoria: 'Honorários parcelados', descricao: 'Entrada dos honorários' + ref, valor: entrada, vencimento: d.venc_entrada || hoje(), parcela: 'entrada' }));
+      for (let k = 0; k < n; k++) {
+        const valor = k === n - 1 ? round2(total - entrada - valorParc * (n - 1)) : valorParc;
+        novos.push(novoLanc({ ...base, serie_id: serie, categoria: 'Honorários parcelados', descricao: `Honorários${ref} (${k + 1}/${n})`, valor, vencimento: mesmaDataMesesDepois(d.venc_parcela1, k), parcela: `${k + 1}/${n}` }));
+      }
+    } else if (d.forma === 'exito') {
+      const pct = num(d.percentual), baseE = num(d.base_exito);
+      novos.push(novoLanc({ ...base, categoria: 'Honorários de êxito', descricao: `Êxito de ${String(pct).replace('.', ',')}%${ref}`, valor: baseE ? round2(baseE * pct / 100) : '', vencimento: '', status: 'aguardando', percentual: pct, base_exito: baseE || '' }));
+    }
+    if (d.tem_sucumbencia) novos.push(novoLanc({ ...base, categoria: 'Sucumbência', descricao: 'Honorários de sucumbência' + ref, valor: num(d.valor_sucumbencia) || '', vencimento: '', status: 'aguardando' }));
+    if (d.tem_mensalidade) {
+      if (d.fim_mensal && d.fim_mensal < d.inicio_mensal) { return 'O último mês da mensalidade não pode ser antes do primeiro.'; }
+      recorr = tocar({ id: uid(), tipo: 'receita', categoria: 'Mensalidade', descricao: 'Mensalidade' + ref, valor: num(d.valor_mensal), dia: Math.round(num(d.dia_mensal)) || 10, inicio: d.inicio_mensal, fim: d.fim_mensal || '', periodo: 'mensal', cliente_id: d.cliente_id, processo_id: d.processo_id || '', criado_em: agoraISO(), criado_por: usuarioAtual, ...(extra.documento_id ? { documento_id: extra.documento_id } : {}) });
+    }
+    if (!novos.length && !d.tem_mensalidade) return 'Escolha pelo menos uma forma de honorários, mensalidade ou sucumbência.';
+    if (extra.documento_id) novos.forEach((l) => { l.documento_id = extra.documento_id; });
+    db.lancamentos.push(...novos);
+    if (recorr) db.recorrencias.push(recorr);
+  gerarRecorrencias();
+  return '';
+}
+
 function formHonorarios(clienteId) {
   if (!db.clientes.length) { toast('Cadastre um cliente primeiro.'); return; }
-  const H = hoje();
   abrirForm({
     titulo: 'Novos honorários',
-    valores: { cliente_id: clienteId || '', forma: 'avista', venc_avista: H, venc_entrada: H, parcelas: 3, venc_parcela1: somaDias(H, 30), dia_mensal: 10, inicio_mensal: mesDe(H) },
+    valores: { cliente_id: clienteId || '', ...valoresPlanoPadrao() },
     secoes: [
       { campos: [
         { n: 'cliente_id', r: 'Cliente', t: 'select', req: true, op: opcoesClientes() },
         { n: 'processo_id', r: 'Processo', t: 'select', vazio: 'Sem processo específico', op: opcoesProcessos() },
       ] },
-      { legenda: 'Honorários contratuais', campos: [
-        { n: 'forma', r: 'Forma', t: 'select', vazio: false, op: [['avista', 'À vista'], ['parcelado', 'Parcelado'], ['exito', 'Êxito (percentual)'], ['nenhum', 'Nenhum (só mensalidade e/ou sucumbência)']] },
-        { n: 'valor_avista', r: 'Valor (R$)', t: 'number', attrs: 'min="0" step="0.01" required', se: 'forma=avista' },
-        { n: 'venc_avista', r: 'Vencimento', t: 'date', attrs: 'required', se: 'forma=avista' },
-        { n: 'ja_pago', r: 'Já foi pago', t: 'checkbox', se: 'forma=avista' },
-        { n: 'valor_total', r: 'Valor total (R$)', t: 'number', attrs: 'min="0" step="0.01" required', se: 'forma=parcelado' },
-        { n: 'entrada', r: 'Entrada (R$)', dica: '(opcional)', t: 'number', attrs: 'min="0" step="0.01"', se: 'forma=parcelado' },
-        { n: 'venc_entrada', r: 'Vencimento da entrada', t: 'date', se: 'forma=parcelado' },
-        { n: 'parcelas', r: 'Número de parcelas', dica: '(sem contar a entrada)', t: 'number', attrs: 'min="1" max="120" step="1" required', se: 'forma=parcelado' },
-        { n: 'venc_parcela1', r: 'Vencimento da 1ª parcela', dica: '(as demais, no mesmo dia dos meses seguintes)', t: 'date', attrs: 'required', se: 'forma=parcelado' },
-        { n: 'percentual', r: 'Percentual do êxito (%)', t: 'number', attrs: 'min="0" max="100" step="0.1" required', se: 'forma=exito' },
-        { n: 'base_exito', r: 'Proveito econômico estimado (R$)', dica: '(opcional, para estimar o valor)', t: 'number', attrs: 'min="0" step="0.01"', se: 'forma=exito' },
-        { n: 'nota_exito', r: 'O êxito fica como “aguarda resultado”, sem data. Quando o processo terminar, abra o lançamento e informe o valor e a data.', t: 'nota', se: 'forma=exito' },
-      ] },
-      { legenda: 'Mensalidade', campos: [
-        { n: 'tem_mensalidade', r: 'Este cliente também paga mensalidade', t: 'checkbox' },
-        { n: 'valor_mensal', r: 'Valor mensal (R$)', t: 'number', attrs: 'min="0" step="0.01" required', se: 'tem_mensalidade' },
-        { n: 'dia_mensal', r: 'Dia do vencimento', t: 'number', attrs: 'min="1" max="31" step="1" required', se: 'tem_mensalidade' },
-        { n: 'inicio_mensal', r: 'Primeiro mês', t: 'month', attrs: 'required', se: 'tem_mensalidade' },
-        { n: 'fim_mensal', r: 'Último mês', dica: '(deixe vazio se não tiver prazo)', t: 'month', se: 'tem_mensalidade' },
-      ] },
-      { legenda: 'Sucumbência', campos: [
-        { n: 'tem_sucumbencia', r: 'Registrar sucumbência a receber neste processo', t: 'checkbox' },
-        { n: 'valor_sucumbencia', r: 'Valor estimado (R$)', dica: '(opcional)', t: 'number', attrs: 'min="0" step="0.01"', se: 'tem_sucumbencia' },
-      ] },
+      ...secoesPlanoHonorarios(),
       { campos: [{ n: 'observacoes', r: 'Observações', t: 'textarea', largo: true, rows: 2 }] },
     ],
     aoSalvar: (d) => {
-      const proc = d.processo_id && processo(d.processo_id);
-      const ref = proc ? ` – ${proc.numero || proc.acao || 'processo'}` : '';
-      const base = { tipo: 'receita', cliente_id: d.cliente_id, processo_id: d.processo_id || '', observacoes: d.observacoes || '' };
-      const novos = [];
-      if (d.forma === 'avista') {
-        novos.push(novoLanc({ ...base, categoria: 'Honorários à vista', descricao: 'Honorários' + ref, valor: num(d.valor_avista), vencimento: d.venc_avista, status: d.ja_pago ? 'pago' : 'pendente', pago_em: d.ja_pago ? d.venc_avista : '' }));
-      } else if (d.forma === 'parcelado') {
-        const total = num(d.valor_total), entrada = num(d.entrada), n = Math.max(1, Math.round(num(d.parcelas)));
-        if (entrada >= total) { alert('A entrada precisa ser menor que o valor total.'); return false; }
-        const serie = uid(), valorParc = round2((total - entrada) / n);
-        if (entrada) novos.push(novoLanc({ ...base, serie_id: serie, categoria: 'Honorários parcelados', descricao: 'Entrada dos honorários' + ref, valor: entrada, vencimento: d.venc_entrada || hoje(), parcela: 'entrada' }));
-        for (let k = 0; k < n; k++) {
-          const valor = k === n - 1 ? round2(total - entrada - valorParc * (n - 1)) : valorParc;
-          novos.push(novoLanc({ ...base, serie_id: serie, categoria: 'Honorários parcelados', descricao: `Honorários${ref} (${k + 1}/${n})`, valor, vencimento: mesmaDataMesesDepois(d.venc_parcela1, k), parcela: `${k + 1}/${n}` }));
-        }
-      } else if (d.forma === 'exito') {
-        const pct = num(d.percentual), baseE = num(d.base_exito);
-        novos.push(novoLanc({ ...base, categoria: 'Honorários de êxito', descricao: `Êxito de ${String(pct).replace('.', ',')}%${ref}`, valor: baseE ? round2(baseE * pct / 100) : '', vencimento: '', status: 'aguardando', percentual: pct, base_exito: baseE || '' }));
-      }
-      if (d.tem_sucumbencia) novos.push(novoLanc({ ...base, categoria: 'Sucumbência', descricao: 'Honorários de sucumbência' + ref, valor: num(d.valor_sucumbencia) || '', vencimento: '', status: 'aguardando' }));
-      if (d.tem_mensalidade) {
-        if (d.fim_mensal && d.fim_mensal < d.inicio_mensal) { alert('O último mês da mensalidade não pode ser antes do primeiro.'); return false; }
-        db.recorrencias.push(tocar({ id: uid(), tipo: 'receita', categoria: 'Mensalidade', descricao: 'Mensalidade' + ref, valor: num(d.valor_mensal), dia: Math.round(num(d.dia_mensal)) || 10, inicio: d.inicio_mensal, fim: d.fim_mensal || '', periodo: 'mensal', cliente_id: d.cliente_id, processo_id: d.processo_id || '', criado_em: agoraISO(), criado_por: usuarioAtual }));
-      }
-      if (!novos.length && !d.tem_mensalidade) { alert('Escolha pelo menos uma forma de honorários, mensalidade ou sucumbência.'); return false; }
-      db.lancamentos.push(...novos);
-      gerarRecorrencias();
+      const erro = lancarHonorarios(d);
+      if (erro) { alert(erro); return false; }
     },
   });
 }
@@ -2854,7 +2927,7 @@ function formRecorrencia(id) {
 /* ================= Navegação ================= */
 const MENU = [
   ['', 'Painel'], ['prazos', 'Prazos'], ['clientes', 'Clientes'], ['processos', 'Processos'],
-  ['agenda', 'Agenda'], ['financeiro', 'Financeiro'], ['horas', 'Horas'], ['dados', 'Dados'],
+  ['agenda', 'Agenda'], ['financeiro', 'Financeiro'], ['documentos', 'Documentos'], ['horas', 'Horas'], ['dados', 'Dados'],
 ];
 function rotaAtual() { const [sec = '', id, extra] = location.hash.replace(/^#\/?/, '').split('/'); return { sec, id: id ? decodeURIComponent(id) : '', extra: extra ? decodeURIComponent(extra) : '' }; }
 
@@ -2889,7 +2962,7 @@ function render() {
   }
   const { sec, id, extra } = rotaAtual();
   const crono = cronometro();
-  $('#menu').innerHTML = MENU.map(([r, nome, breve]) => `<a href="#/${r}" class="${r === sec ? 'ativo' : ''} ${breve ? 'breve' : ''}">${nome}${breve ? '<small>em breve</small>' : ''}${r === 'horas' && crono ? ' <span class="crono-menu" data-crono>' + fmtCrono(Date.now() - crono.inicio) + '</span>' : ''}</a>`).join('');
+  $('#menu').innerHTML = MENU.map(([r, nome, breve]) => `<a href="#/${r}" class="${r === sec || (r === 'documentos' && sec === 'documento') ? 'ativo' : ''} ${breve ? 'breve' : ''}">${nome}${breve ? '<small>em breve</small>' : ''}${r === 'horas' && crono ? ' <span class="crono-menu" data-crono>' + fmtCrono(Date.now() - crono.inicio) + '</span>' : ''}</a>`).join('');
   const telas = {
     '': vPainel, prazos: vPrazos, dados: vDados,
     clientes: () => (id ? vCliente(id) : vClientes()),
@@ -2897,6 +2970,8 @@ function render() {
     agenda: vAgenda,
     financeiro: () => vFinanceiro(id),
     horas: vHoras,
+    documentos: () => vDocumentos(id),
+    documento: () => vDocumento(id),
     recibo: () => vRecibo(id, extra),
   };
   $('#app').innerHTML = (telas[sec] || vPainel)();
@@ -2996,6 +3071,7 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'portal-baixar': baixarDocPortal(id, b.dataset.nome); break;
+    default: if (typeof acaoDocumentos === 'function') acaoDocumentos(acao, b, id); break;
     case 'editar-anotacao': formAnotacao(id); break;
     case 'excluir-anotacao':
       if (!confirm('Excluir esta anotação?')) break;
@@ -3122,6 +3198,7 @@ document.addEventListener('change', (e) => {
   if (t.dataset.acaoAgenda === 'resp') { agenda.resp = t.value; render(); return; }
   if (t.dataset.acaoFin === 'mesFiltro') { fin.mesFiltro = t.value; render(); return; }
   if (t.dataset.acaoHoras) { filtroHoras[t.dataset.acaoHoras] = t.value; render(); return; }
+  if (t.dataset.acaoDocs) { filtroDocs[t.dataset.acaoDocs] = t.value; render(); return; }
   if (t.dataset.anexarProc && t.files && t.files.length) {
     const p = processo(t.dataset.anexarProc), a = p && (p.andamentos || []).find((x) => x.id === t.dataset.anexarAnd);
     if (a) anexarArquivos(p.id, a.id, [...t.files], !!a.cliente_ve);
