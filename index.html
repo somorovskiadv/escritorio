@@ -330,6 +330,11 @@ label.anexar { cursor: pointer; display: inline; margin: 0; font-weight: 400; }
 .tile-moeda .num { font-size: 1.7rem; }
 .tile.ok .num { color: var(--ok); }
 .lanc { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 16px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--borda); }
+.lanc-acoes { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.btn-lixo { background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; font-size: 1rem; padding: 4px 6px; opacity: .55; line-height: 1; }
+.btn-lixo:hover { opacity: 1; border-color: #e8c4c4; background: var(--erro-fundo); }
+.btn-perigo-sec { background: #fff; color: var(--erro); border-color: #e0b4b4; }
+.btn-perigo-sec:hover { background: var(--erro-fundo); filter: none; }
 .lanc:last-child { border-bottom: 0; }
 .lanc:hover { background: var(--malva-claro); }
 .lanc.atrasado { background: var(--erro-fundo); }
@@ -1495,8 +1500,9 @@ function linhaLanc(l, { mostrarCliente = true } = {}) {
   return `<div class="lanc ${sit}">
     <button type="button" class="lanc-corpo" data-acao="editar-lanc" data-id="${esc(l.id)}"><span class="li-titulo">${esc(l.descricao)}</span><span class="li-sub">${esc(sub)}</span></button>
     <span class="lanc-dir"><span class="valor ${l.tipo}">${l.tipo === 'despesa' ? '− ' : ''}${valor}</span>${parcial}<span class="li-sub">${quando} ${seloSit(l)}</span></span>
-    ${sit === 'pendente' || sit === 'atrasado' ? `<button type="button" class="btn btn-sec btn-pq" data-acao="quitar" data-id="${esc(l.id)}">${l.tipo === 'receita' ? 'Recebido' : 'Pago'}</button>`
-      : sit === 'pago' && l.tipo === 'receita' ? `<button type="button" class="btn-link" data-acao="recibo" data-lanc="${esc(l.id)}" data-id="${esc(pagamentosDe(l).slice(-1)[0].id)}">Recibo</button>` : '<span></span>'}
+    <span class="lanc-acoes">${sit === 'pendente' || sit === 'atrasado' ? `<button type="button" class="btn btn-sec btn-pq" data-acao="quitar" data-id="${esc(l.id)}">${l.tipo === 'receita' ? 'Recebido' : 'Pago'}</button>`
+      : sit === 'pago' && l.tipo === 'receita' ? `<button type="button" class="btn-link" data-acao="recibo" data-lanc="${esc(l.id)}" data-id="${esc(pagamentosDe(l).slice(-1)[0].id)}">Recibo</button>` : ''}
+      <button type="button" class="btn-lixo" data-acao="excluir-lanc" data-id="${esc(l.id)}" title="Excluir este lançamento" aria-label="Excluir ${esc(l.descricao)}">🗑</button></span>
   </div>`;
 }
 function listaLancHTML(lista, opts) {
@@ -2545,7 +2551,7 @@ let aoEnviarModal = null;
 function abrirForm({ titulo, secoes, valores = {}, aoSalvar, excluir }) {
   $('#modal-titulo').textContent = titulo;
   $('#modal-corpo').innerHTML = secoes.map((s) => `<fieldset>${s.legenda ? `<legend>${esc(s.legenda)}</legend>` : ''}<div class="grade">${s.campos.map((c) => campoHTML(c, valores)).join('')}</div></fieldset>`).join('');
-  $('#modal-rodape').innerHTML = `${excluir ? '<button type="button" class="btn btn-link perigo esq" data-acao="excluir-modal">Excluir</button>' : ''}
+  $('#modal-rodape').innerHTML = `${excluir ? '<button type="button" class="btn btn-perigo-sec esq" data-acao="excluir-modal">Excluir</button>' : ''}
     <button type="button" class="btn btn-sec" data-acao="fechar-modal">Cancelar</button><button type="submit" class="btn">Salvar</button>`;
   aoEnviarModal = { aoSalvar, excluir };
   aplicarCondicoes($('#modal-corpo'));
@@ -2843,11 +2849,53 @@ function formLancamento(id, tipoNovo, clienteId) {
       }
       db.lancamentos.push(...criados);
     },
-    excluir: l ? () => {
-      if (!confirm(`Excluir “${l.descricao}” (${l.valor !== '' ? fmtMoeda(l.valor) : 'sem valor'})?`)) return false;
-      db.lancamentos = db.lancamentos.filter((x) => x.id !== l.id); anotarExclusao(l.id);
-    } : null,
+    excluir: l ? () => { fecharModal(); excluirLancamento(l.id); return false; } : null,
   });
+}
+
+/* Exclusão de lançamentos: só este, todas as parcelas em aberto da série,
+   ou (mensalidade/despesa fixa) este mês e os próximos. */
+function apagarLancamentos(lista) {
+  const ids = new Set(lista.map((x) => x.id));
+  db.lancamentos = db.lancamentos.filter((x) => !ids.has(x.id));
+  ids.forEach((id) => anotarExclusao(id));
+}
+function excluirLancamento(id) {
+  const l = lancamento(id);
+  if (!l) return;
+  const rotulo = `“${l.descricao}” (${l.valor !== '' && l.valor != null ? fmtMoeda(l.valor) : 'sem valor'})`;
+  const avisoPago = l.status === 'pago' || ehParcial(l) ? ' Atenção: este lançamento já tem pagamento registrado.' : '';
+  const opcoes = [{ rotulo: 'Excluir só este', fn: () => { apagarLancamentos([l]); return 'Lançamento excluído.'; } }];
+  const serie = l.serie_id ? db.lancamentos.filter((x) => x.serie_id === l.serie_id && x.status !== 'pago' && !ehParcial(x)) : [];
+  if (serie.length > 1) {
+    opcoes.push({ rotulo: `Excluir as ${serie.length} parcelas em aberto desta série`, fn: () => { apagarLancamentos(l.status === 'pago' || ehParcial(l) ? [...serie, l] : serie); return `${serie.length} parcelas excluídas.`; } });
+  }
+  const rec = l.recorrencia_id && recorrencia(l.recorrencia_id);
+  if (rec && l.competencia) {
+    const nome = rec.tipo === 'receita' ? 'a mensalidade' : 'a despesa fixa';
+    opcoes.push({ rotulo: `Excluir este mês e os próximos (encerrar ${nome})`, fn: () => {
+      const futuros = db.lancamentos.filter((x) => x.recorrencia_id === rec.id && x.competencia >= l.competencia && x.status !== 'pago' && !ehParcial(x));
+      apagarLancamentos(l.status === 'pago' ? [...futuros, l] : futuros.includes(l) ? futuros : [...futuros, l]);
+      const ultimo = somaMeses(l.competencia, rec.periodo === 'anual' ? -12 : -1);
+      if (ultimo < rec.inicio) { db.recorrencias = db.recorrencias.filter((x) => x.id !== rec.id); anotarExclusao(rec.id); }
+      else tocar(Object.assign(rec, { fim: ultimo }));
+      return `${maiusculaInicial(nome)} foi encerrada.`;
+    } });
+  }
+  const executar = (fn) => { const msg = fn(); salvar(); render(); toast(msg); };
+  if (opcoes.length === 1) {
+    if (confirm(`Excluir ${rotulo}?${avisoPago}`)) executar(opcoes[0].fn);
+    return;
+  }
+  mostrarEscolha('Excluir lançamento', `<p>O que você quer excluir?</p><p><strong>${esc(rotulo)}</strong>${l.parcela ? ` · parcela ${esc(l.parcela)}` : ''}${rec ? ` · ${rec.periodo === 'anual' ? 'anual' : 'mensal'}` : ''}</p>${avisoPago ? `<p class="perigo">${esc(avisoPago.trim())}</p>` : ''}<p class="dica">Parcelas já pagas não são apagadas ao excluir a série.</p>`,
+    opcoes.map((o) => ({ rotulo: o.rotulo, fn: () => executar(o.fn) })));
+}
+/* Janela com várias opções (cada uma vira um botão). */
+let escolhaAtual = [];
+function mostrarEscolha(titulo, htmlCorpo, opcoes) {
+  escolhaAtual = opcoes;
+  mostrarAviso(titulo, htmlCorpo);
+  $('#modal-rodape').innerHTML = `<button type="button" class="btn btn-sec esq" data-acao="fechar-modal">Cancelar</button>${opcoes.map((o, i) => `<button type="button" class="btn btn-perigo-sec" data-acao="escolha" data-i="${i}">${esc(o.rotulo)}</button>`).join('')}`;
 }
 
 /* Registrar um pagamento (total ou parcial) de um lançamento. */
@@ -3027,6 +3075,8 @@ document.addEventListener('click', (e) => {
       formPagamento(id);
       break;
     case 'excluir-pagamento': excluirPagamento(b.dataset.lanc, id); break;
+    case 'excluir-lanc': excluirLancamento(id); break;
+    case 'escolha': { const o = escolhaAtual[Number(b.dataset.i)]; escolhaAtual = []; fecharModal(); if (o) o.fn(); break; }
     case 'nova-anotacao': formAnotacao(null, b.dataset.processo, b.dataset.andamento || ''); break;
     case 'editar-andamento': formAndamento(b.dataset.proc, id); break;
     case 'abrir-anexo': abrirAnexo(b.dataset.proc, b.dataset.and, id); break;
