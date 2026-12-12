@@ -294,6 +294,31 @@ label.anexar { cursor: pointer; display: inline; margin: 0; font-weight: 400; }
 }
 @media (max-width: 640px) { .doc-corpo { padding: 6mm 6mm; } .dc-partes { grid-template-columns: 1fr; } }
 
+/* Agentes */
+.agente .cab-cartao h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sit-agente { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .85rem; }
+.sit-agente select { width: auto; margin: 0; padding: 5px 8px; }
+.ficha-agente { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.ficha-agente dd { font-weight: 500; }
+.ok-txt { color: var(--ok); font-weight: 600; }
+.pend-agente { list-style: none; padding: 0; margin: 0 0 12px; }
+.pend-agente li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 8px; margin-bottom: 6px; }
+.pend-agente li.fila { background: var(--atencao-fundo); color: var(--atencao); font-weight: 600; }
+.pend-agente li.erro { background: var(--erro-fundo); color: var(--erro); }
+.pend-agente li.info { background: var(--malva-claro); color: var(--suave); }
+.sugestao { background: var(--cartao); border: 1px solid var(--borda); border-left: 4px solid var(--atencao); border-radius: var(--raio); padding: 16px 18px; margin-bottom: 16px; }
+.sug-topo { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sug-topo h3 { margin: 0 0 4px; font-size: 1.2rem; }
+.sug-topo .li-sub { margin: 0; }
+.sug-selos { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start; }
+.sug-resumo { margin: 10px 0 4px; }
+.sug-alertas { margin: 6px 0; padding-left: 1.2em; font-size: .85rem; color: var(--atencao); }
+.sug-trecho { white-space: pre-line; font-size: .9rem; background: var(--fundo); border-radius: 6px; padding: 8px 10px; }
+.sug-form { display: grid; grid-template-columns: 170px 1fr 190px 170px; gap: 0 12px; margin-top: 12px; }
+.sug-form .largo { grid-column: 1 / -1; }
+@media (max-width: 860px) { .sug-form { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .sug-form { grid-template-columns: 1fr; } }
+
 /* Horas */
 .crono { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; border-color: var(--malva); box-shadow: 0 0 0 3px var(--malva-claro); }
 .crono-tempo { font-family: var(--serifa); font-size: 2.4rem; font-weight: 700; color: var(--malva-escuro); font-variant-numeric: lining-nums tabular-nums; }
@@ -453,6 +478,7 @@ label.caixa input { width: auto; margin-top: 4px; }
 <div class="toast" id="toast" role="status"></div>
 
 <script src="documentos.js"></script>
+<script src="agentes.js"></script>
 <script>
 'use strict';
 
@@ -530,6 +556,8 @@ const normal = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').t
    Modo "demo": dados fictícios guardados só no navegador. */
 const CHAVE = 'somorovski-escritorio-v1';
 const ARQUIVO = 'escritorio-dados.json';
+/* Arquivo gravado só pelos agentes (tarefas agendadas). O app apenas lê; nunca grava nem apaga. */
+const ARQUIVO_AGENTE = 'escritorio-dados-agente.json';
 const PASTA_COPIAS = 'copias-de-seguranca';
 const COPIAS_GUARDADAS = 30;
 const memoria = {};
@@ -544,8 +572,8 @@ let ultimaMod = 0;         // data de modificação do arquivo na última leitur
 let statusSync = '';
 let erroSync = '';
 
-const COLECOES = ['clientes', 'processos', 'prazos', 'lancamentos', 'recorrencias', 'horas', 'anotacoes', 'documentos'];
-function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], lancamentos: [], recorrencias: [], horas: [], anotacoes: [], documentos: [], excluidos: {}, config: {} }; }
+const COLECOES = ['clientes', 'processos', 'prazos', 'lancamentos', 'recorrencias', 'horas', 'anotacoes', 'documentos', 'decisoes_agentes'];
+function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], lancamentos: [], recorrencias: [], horas: [], anotacoes: [], documentos: [], decisoes_agentes: [], excluidos: {}, config: {} }; }
 let db = vazio();
 const agoraISO = () => new Date().toISOString();
 function tocar(r) { r.alterado_em = agoraISO(); return r; }
@@ -587,11 +615,11 @@ function mesclar(a, b) {
   const config = ((a.config && a.config.alterado_em) || '') > ((b.config && b.config.alterado_em) || '') ? a.config : (b.config || a.config);
   return {
     versao: 1, criado_em: a.criado_em || b.criado_em, config: config || {},
-    clientes: col('clientes'), processos, prazos: col('prazos'), lancamentos: col('lancamentos'), recorrencias: col('recorrencias'), horas: col('horas'), anotacoes: col('anotacoes'), documentos: col('documentos'), excluidos: exc,
+    clientes: col('clientes'), processos, prazos: col('prazos'), lancamentos: col('lancamentos'), recorrencias: col('recorrencias'), horas: col('horas'), anotacoes: col('anotacoes'), documentos: col('documentos'), decisoes_agentes: col('decisoes_agentes'), excluidos: exc,
     atualizado_em: [a.atualizado_em || '', b.atualizado_em || ''].sort().pop(),
   };
 }
-const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.lancamentos, d.recorrencias, d.horas, d.anotacoes, d.documentos, d.config]);
+const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.lancamentos, d.recorrencias, d.horas, d.anotacoes, d.documentos, d.decisoes_agentes, d.config]);
 
 /* Guarda a pasta escolhida no navegador, para não precisar escolher de novo. */
 function guardaPasta(op, valor) {
@@ -627,7 +655,7 @@ async function gravarArquivo(dir, nome, texto) {
 async function absorverConflitos() {
   const achados = [];
   for await (const [nome, h] of pasta.entries()) {
-    if (h.kind === 'file' && nome !== ARQUIVO && /^escritorio-dados.*\.json$/i.test(nome)) achados.push([nome, h]);
+    if (h.kind === 'file' && nome !== ARQUIVO && !/^escritorio-dados-agente/i.test(nome) && /^escritorio-dados.*\.json$/i.test(nome)) achados.push([nome, h]);
   }
   for (const [nome, h] of achados) {
     try {
@@ -694,6 +722,7 @@ const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit'
 function verificarMudancas() {
   if (modo !== 'pasta' || document.hidden) return;
   fila = fila.then(async () => {
+    if (typeof lerArquivoAgente === 'function' && (await lerArquivoAgente())) renderSeguro();
     if (await absorverConflitos()) { await sincronizar(); return; }
     let fh;
     try { fh = await pasta.getFileHandle(ARQUIVO); } catch (e) { return; }
@@ -724,6 +753,7 @@ async function abrirPasta(h) {
   await copiaDiaria();
   if (gerarRecorrencias()) salvar();
   setTimeout(sincronizarPortal, 1500);
+  if (typeof lerArquivoAgente === 'function') await lerArquivoAgente().catch(() => {});
   definirStatus('Dados carregados às ' + horaAgora());
   return true;
 }
@@ -1099,6 +1129,7 @@ function vPainel() {
   return `
   <h1>${saud}, ${esc(u)}</h1>
   <p class="sub">${esc(fmtDataLonga(new Date()))}</p>
+  ${avisoAgentesPainel()}
   <div class="tiles">
     <a class="tile ${nAtras ? 'erro' : ''}" href="#/prazos"><span class="num">${nAtras}</span><span class="rot">prazo${nAtras === 1 ? '' : 's'} atrasado${nAtras === 1 ? '' : 's'}</span></a>
     <a class="tile ${nHoje ? 'atencao' : ''}" href="#/prazos"><span class="num">${nHoje}</span><span class="rot">para hoje</span></a>
@@ -2975,7 +3006,7 @@ function formRecorrencia(id) {
 /* ================= Navegação ================= */
 const MENU = [
   ['', 'Painel'], ['prazos', 'Prazos'], ['clientes', 'Clientes'], ['processos', 'Processos'],
-  ['agenda', 'Agenda'], ['financeiro', 'Financeiro'], ['documentos', 'Documentos'], ['horas', 'Horas'], ['dados', 'Dados'],
+  ['agenda', 'Agenda'], ['financeiro', 'Financeiro'], ['documentos', 'Documentos'], ['agentes', 'Agentes'], ['horas', 'Horas'], ['dados', 'Dados'],
 ];
 function rotaAtual() { const [sec = '', id, extra] = location.hash.replace(/^#\/?/, '').split('/'); return { sec, id: id ? decodeURIComponent(id) : '', extra: extra ? decodeURIComponent(extra) : '' }; }
 
@@ -3001,6 +3032,7 @@ function renderSeguro() {
 function render() {
   renderPendente = false;
   preencherUsuarios();
+  if (modo === 'demo' && !AG.arquivo) AG.arquivo = exemploAgente();
   definirStatus();
   const conectado = modo === 'pasta' || modo === 'demo';
   $('.menu').hidden = !conectado;
@@ -3010,7 +3042,7 @@ function render() {
   }
   const { sec, id, extra } = rotaAtual();
   const crono = cronometro();
-  $('#menu').innerHTML = MENU.map(([r, nome, breve]) => `<a href="#/${r}" class="${r === sec || (r === 'documentos' && sec === 'documento') ? 'ativo' : ''} ${breve ? 'breve' : ''}">${nome}${breve ? '<small>em breve</small>' : ''}${r === 'horas' && crono ? ' <span class="crono-menu" data-crono>' + fmtCrono(Date.now() - crono.inicio) + '</span>' : ''}</a>`).join('');
+  $('#menu').innerHTML = MENU.map(([r, nome, breve]) => `<a href="#/${r}" class="${r === sec || (r === 'documentos' && sec === 'documento') ? 'ativo' : ''} ${breve ? 'breve' : ''}">${nome}${breve ? '<small>em breve</small>' : ''}${r === 'horas' && crono ? ' <span class="crono-menu" data-crono>' + fmtCrono(Date.now() - crono.inicio) + '</span>' : ''}${r === 'agentes' && contagemAgentes() ? ` <span class="contagem">${contagemAgentes()}</span>` : ''}</a>`).join('');
   const telas = {
     '': vPainel, prazos: vPrazos, dados: vDados,
     clientes: () => (id ? vCliente(id) : vClientes()),
@@ -3020,6 +3052,7 @@ function render() {
     horas: vHoras,
     documentos: () => vDocumentos(id),
     documento: () => vDocumento(id),
+    agentes: () => vAgentes(id),
     recibo: () => vRecibo(id, extra),
   };
   $('#app').innerHTML = (telas[sec] || vPainel)();
@@ -3121,7 +3154,7 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'portal-baixar': baixarDocPortal(id, b.dataset.nome); break;
-    default: if (typeof acaoDocumentos === 'function') acaoDocumentos(acao, b, id); break;
+    default: if (typeof acaoDocumentos === 'function' && acaoDocumentos(acao, b, id)) break; if (typeof acaoAgentes === 'function') acaoAgentes(acao, b, id); break;
     case 'editar-anotacao': formAnotacao(id); break;
     case 'excluir-anotacao':
       if (!confirm('Excluir esta anotação?')) break;
@@ -3152,7 +3185,7 @@ document.addEventListener('click', (e) => {
     case 'desconectar':
       if (!confirm('Desconectar este computador da pasta? Os dados continuam na pasta do OneDrive; para voltar, basta escolher a pasta de novo.')) break;
       guardaPasta('apagar').catch(() => {});
-      pasta = null; db = vazio(); modo = 'inicio'; location.hash = '#/'; render();
+      pasta = null; db = vazio(); modo = 'inicio'; AG.arquivo = null; AG.mod = 0; location.hash = '#/'; render();
       break;
     case 'fechar-modal': fecharModal(); break;
     case 'excluir-modal':
@@ -3249,6 +3282,7 @@ document.addEventListener('change', (e) => {
   if (t.dataset.acaoFin === 'mesFiltro') { fin.mesFiltro = t.value; render(); return; }
   if (t.dataset.acaoHoras) { filtroHoras[t.dataset.acaoHoras] = t.value; render(); return; }
   if (t.dataset.acaoDocs) { filtroDocs[t.dataset.acaoDocs] = t.value; render(); return; }
+  if (t.dataset.agenteSituacao) { mudarSituacaoAgente(t.dataset.agenteSituacao, t.value); return; }
   if (t.dataset.anexarProc && t.files && t.files.length) {
     const p = processo(t.dataset.anexarProc), a = p && (p.andamentos || []).find((x) => x.id === t.dataset.anexarAnd);
     if (a) anexarArquivos(p.id, a.id, [...t.files], !!a.cliente_ve);
