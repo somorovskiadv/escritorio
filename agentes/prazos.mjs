@@ -89,10 +89,19 @@ export const soDigitos = (s) => String(s || '').replace(/\D/g, '');
 const normalTexto = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /* E-mail do Recorte Digital (texto simples) → publicações. */
+/* OABs citadas num texto: "OAB: 70254 - DF", "OAB: 070254/DF", "(OAB DF070254)". */
+export function oabsNoTexto(t) {
+  const achadas = new Set();
+  const s = String(t || '');
+  for (const m of s.matchAll(/OAB\s*:?\s*0*(\d{3,7})\s*[-/]\s*([A-Z]{2})\b/g)) achadas.add(`${m[1]}/${m[2]}`);
+  for (const m of s.matchAll(/OAB\s+([A-Z]{2})\s*0*(\d{3,7})\b/g)) achadas.add(`${m[2]}/${m[1]}`);
+  return [...achadas];
+}
 export function lerRecorte(texto) {
   const t = String(texto || '').replace(/\r/g, '');
-  const partes = t.split(/PUBLICA[ÇC][ÃA]O\s+\d+\s*\/\s*\d+/i).slice(1);
-  return partes.map((bloco) => {
+  const partes = t.split(/PUBLICA[ÇC][ÃA]O\s+\d+\s*\/\s*\d+/i);
+  const oabsDoEmail = oabsNoTexto(partes[0]);
+  return partes.slice(1).map((bloco) => {
     const fim = bloco.search(/Total de Publica[çc][õo]es|Essa mensagem foi produzida/i);
     const b = fim > 0 ? bloco.slice(0, fim) : bloco;
     const campo = (rot) => { const m = b.match(new RegExp(rot + '\\s*:\\s*([^\\n]+)', 'i')); return m ? limpa(m[1]) : ''; };
@@ -113,6 +122,7 @@ export function lerRecorte(texto) {
       texto: corpo,
       link,
       documento: campo('Identificador do documento'),
+      oabs: oabsDoEmail.length ? oabsDoEmail : oabsNoTexto(b),
     };
   }).filter((p) => p.processo || p.texto);
 }

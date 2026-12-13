@@ -45,8 +45,9 @@ O arquivo guarda as últimas 30 execuções e as sugestões ainda não decididas
 
 ## Agente de Prazos
 
-- **Fontes:** e-mails do Recorte Digital da OAB/DF no Gmail (Dra. Flavia); DJEN pelas OABs/DF 70.254 (Dra. Flavia)
-  e 75.783 (Dr. Pacheco). O DJEN só responde a
+- **Fonte:** e-mails do Recorte Digital da OAB/DF no Gmail do escritório, das OABs/DF 70.254 (Dra. Flavia) e
+  75.783 (Dr. Pacheco). O DJEN não é consultado: ele recusa consultas automáticas. (A rota da Área do Cliente
+  descrita abaixo existe, mas fica sem uso.) O DJEN só responde a
   acessos do Brasil, por isso é consultado pela Área do Cliente (servidor em São Paulo), rota
   `/api/escritorio/djen`, protegida pela chave de integração.
 - **Quando:** dias úteis, por volta das 7h (tarefa agendada do Claude).

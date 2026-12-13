@@ -6,6 +6,7 @@ import { calcularPrazo, lerRecorte, lerDjen, mesclar, idSugestao, validarArquivo
 
 const EMAIL_FICTICIO = `Recorte Digital - 2 publicações - ADVOGADA FICTICIA
 Resultado da Busca
+Advogado(a): ADVOGADA FICTICIA · OAB: 70254 - DF
 Sumário · 2 publicações
 PUBLICAÇÃO 1 / 2\t
 Processo: 0000001-11.2026.8.07.0001\t
@@ -81,6 +82,12 @@ test('lê as publicações de um e-mail do Recorte Digital', () => {
   assert.match(pubs[0].texto, /prazo de cinco dias/);
   assert.equal(pubs[0].link, 'https://exemplo.jus.br/doc?processo=00000011120268070001&id=123&hash=abc');
   assert.equal(pubs[1].tipo_ato, 'SENTENÇA - Intimação');
+  assert.deepEqual(pubs[0].oabs, ['70254/DF'], 'OAB do advogado tirada do cabeçalho do e-mail');
+});
+
+test('OAB do advogado também é achada dentro da publicação', () => {
+  const [p] = lerRecorte('Resultado da Busca\nPUBLICAÇÃO 1 / 1\nProcesso: 0000003-33.2026.8.07.0001\nData da Disponibilização: 10/12/2026\nFonte: TJDFT\nDESPACHO - Intimação\n\nADVOGADO: FICTICIO PACHECO - OAB: 075783/DF\nVistos. (texto fictício)');
+  assert.deepEqual(p.oabs, ['75783/DF']);
 });
 
 test('e-mail sem publicações devolve lista vazia', () => {
