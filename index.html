@@ -683,6 +683,7 @@ async function copiaDiaria() {
 let fila = Promise.resolve();
 let timerGoogle = null;
 function agendarSincGoogle() {
+  if (!AGENDA_GOOGLE) return;
   clearTimeout(timerGoogle);
   timerGoogle = setTimeout(() => { if (typeof sincronizarGoogle === 'function') sincronizarGoogle(); }, 2500);
 }
@@ -784,11 +785,15 @@ let usuarioAtual = lerLocal('somorovski-usuario') || 'flavia';
    dura 1 hora (regra do Google para apps sem servidor); depois, basta um
    clique em "Reconectar". Nada dos dados do escritório vai para o Google,
    exceto os prazos que a pessoa escolher enviar para a agenda dela. */
+/* Desligado em 13/12/2026: o escritório passou a usar só a agenda própria do app
+   (salva no arquivo do OneDrive). Para religar, troque para true. */
+const AGENDA_GOOGLE = false;
 const GOOGLE_CLIENT_ID = '826091551679-ldqcje5bp18m351dj6l483s6hf74oar1.apps.googleusercontent.com';
 const GOOGLE_ESCOPOS = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events';
 const FUSO = 'America/Sao_Paulo';
 const G = { token: '', expira: 0, email: '', calendarios: [], selecionados: [], cache: {}, carregando: '', erro: '' };
-try { Object.assign(G, JSON.parse(lerLocal('somorovski-google') || '{}')); } catch (e) { /* ignora */ }
+if (AGENDA_GOOGLE) { try { Object.assign(G, JSON.parse(lerLocal('somorovski-google') || '{}')); } catch (e) { /* ignora */ } }
+else apagarLocal('somorovski-google'); // esquece o acesso ao Google guardado neste computador
 function salvarG() {
   gravarLocal('somorovski-google', JSON.stringify({ token: G.token, expira: G.expira, email: G.email, calendarios: G.calendarios, selecionados: G.selecionados }));
 }
@@ -855,7 +860,7 @@ async function listarAgendas() {
   }
 }
 /* A agenda do escritório fica registrada no arquivo de dados, então vale para os dois computadores. */
-const agendaEscritorio = () => (db.config && db.config.agenda_google) || null;
+const agendaEscritorio = () => (AGENDA_GOOGLE && db.config && db.config.agenda_google) || null;
 const calendarioAcessivel = () => { const a = agendaEscritorio(); return a ? G.calendarios.find((c) => c.id === a.id) : null; };
 function escolherAgenda(id) {
   const c = G.calendarios.find((x) => x.id === id);
@@ -946,6 +951,7 @@ const naoExiste = (e) => / 404| 410/.test(e.message);
 const JANELA_SINC = 60; // prazos com mais de 60 dias no passado não são mexidos
 let sincronizando = false;
 async function sincronizarGoogle() {
+  if (!AGENDA_GOOGLE) return;
   const c = calendarioAcessivel();
   if (!googleOk() || !c || sincronizando || modo !== 'pasta') return; // nunca envia dados fictícios da demonstração
   sincronizando = true;
@@ -2448,6 +2454,7 @@ function itemAgenda(it) {
 }
 
 function caixaGoogle() {
+  if (!AGENDA_GOOGLE) return '';
   if (modo === 'demo') return '<div class="faixa-google">Na demonstração, a ligação com o Google Agenda fica desligada, para os dados fictícios não irem para a sua agenda real.</div>';
   const ag = agendaEscritorio();
   if (!G.email) {
@@ -2485,7 +2492,7 @@ function caixaGoogle() {
 }
 
 function vAgenda() {
-  carregarGIS().catch(() => {});
+  if (AGENDA_GOOGLE) carregarGIS().catch(() => {});
   const { ini, fim } = intervaloAgenda();
   const chave = `${ini}|${fim}|${(agendaEscritorio() || {}).id || ''}`;
   let eventos = [];
@@ -2533,7 +2540,7 @@ function vAgenda() {
   </div>
   ${agenda.visao === 'mes' ? `<div class="mes-cab">${DIAS.map((d) => `<span>${d}</span>`).join('')}</div>` : ''}
   <div class="grade-agenda ${agenda.visao}">${dias.map(celula).join('')}</div>
-  <p class="legenda"><span class="ev amostra">Prazo do app</span> <span class="ev atrasado amostra">Atrasado</span> <span class="ev urgente amostra">Hoje/amanhã</span> <span class="ev ev-google amostra">Evento criado no Google</span> · Clique no número do dia para criar um prazo nele.</p>`;
+  <p class="legenda"><span class="ev amostra">Prazo do app</span> <span class="ev atrasado amostra">Atrasado</span> <span class="ev urgente amostra">Hoje/amanhã</span>${AGENDA_GOOGLE ? ' <span class="ev ev-google amostra">Evento criado no Google</span>' : ''} · Clique no número do dia para criar um prazo nele.</p>`;
 }
 
 function vEmBreve(nome, etapa, texto) {
@@ -3337,7 +3344,7 @@ setInterval(() => {
   const c = cronometro();
   document.querySelectorAll('[data-crono]').forEach((el) => { el.textContent = c ? fmtCrono(Date.now() - c.inicio) : ''; });
 }, 1000);
-setInterval(() => { if (!document.hidden) sincronizarGoogle(); }, 3 * 60000);
+if (AGENDA_GOOGLE) setInterval(() => { if (!document.hidden) sincronizarGoogle(); }, 3 * 60000);
 setInterval(() => { if (!document.hidden) sincronizarPortal(); }, 3 * 60000);
 if (G.email) carregarGIS().catch(() => {});
 

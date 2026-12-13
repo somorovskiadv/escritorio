@@ -10,7 +10,7 @@
    pausado, em preparo) fica em config.agentes. O agente lê essas duas
    coisas para respeitar a pausa e não repetir sugestões já decididas.
 
-   Prazos sugeridos por agente só viram prazos (agenda + Google Agenda)
+   Prazos sugeridos por agente só viram prazos (na agenda do escritório)
    depois do clique em "Confirmar", com a data ajustável.
 
    Para acrescentar um agente: uma entrada em AGENTES.
@@ -200,7 +200,7 @@ function vAgentes(aba) {
   if (aba === 'fila') {
     const recentes = db.decisoes_agentes.slice().sort((a, b) => (b.em || '').localeCompare(a.em || '')).slice(0, 15);
     return `<div class="cabecalho"><h1>Agentes</h1></div>${abas}${aviso}${erro}
-      <p class="dica">Os prazos abaixo foram encontrados pelos agentes e <strong>ainda não estão na agenda</strong>. Ao confirmar, o prazo entra na agenda do app e no Google Agenda do escritório. Confira a data: feriados locais podem mudar a contagem.</p>
+      <p class="dica">Os prazos abaixo foram encontrados pelos agentes e <strong>ainda não estão na agenda</strong>. Ao confirmar, o prazo entra na agenda do escritório. Confira a data: feriados locais podem mudar a contagem.</p>
       ${pend.length ? pend.map(cartaoSugestao).join('') : '<section class="cartao"><p class="ok-txt">Nenhum prazo aguardando confirmação ✓</p></section>'}
       ${recentes.length ? `<section class="cartao"><h2>Decididos recentemente</h2><div class="lista-cartao">${recentes.map((d) => {
         const z = d.prazo_id && prazo(d.prazo_id);
