@@ -40,10 +40,14 @@ sugerir a data-limite**. Você **não lança prazos**: o escritório confirma ca
    `prazos.mjs recorte arquivo.txt`. Fonte OK = a busca funcionou (mesmo sem publicações).
    Se o Gmail falhar, marque `fontes.recorte = { ok: false, itens: 0, mensagem }`.
 
-5. **Fonte DJEN.** O DJEN só responde a acessos do Brasil; consulte pela Área do Cliente:
+5. **Fonte DJEN** (OABs/DF 70.254 — Dra. Flavia — e 75.783 — Dr. Pacheco; o Dr. Pacheco **só** tem esta fonte).
+   O DJEN só responde a acessos do Brasil; consulte pela Área do Cliente, que busca as duas OABs:
    `curl -s "https://somorovski-cliente.fly.dev/api/escritorio/djen?inicio=AAAA-MM-DD&fim=AAAA-MM-DD"`
    (a chave de integração é colocada automaticamente pelo ambiente). Salve a resposta e rode
-   `prazos.mjs djen resposta.json`. Resposta 502/erro → `fontes.djen = { ok: false, itens: 0, mensagem }`.
+   `prazos.mjs djen resposta.json` (cada publicação traz `oabs`: para quem ela saiu; mantenha esse campo
+   na sugestão). A resposta tem `oabs: [{ oab, ok, itens, mensagem }]`: se **alguma** OAB falhar, use
+   `fontes.djen = { ok: false, itens: <total>, mensagem: "OAB 75783/DF: <motivo>" }`. Resposta 502/erro →
+   `fontes.djen = { ok: false, itens: 0, mensagem }`.
 
 6. **Analisar cada publicação** (das duas fontes; a mesma publicação nas duas vira uma sugestão só — o
    `mesclar` cuida disso, mas use `fontes: ["recorte", "djen"]` quando você perceber que é a mesma).

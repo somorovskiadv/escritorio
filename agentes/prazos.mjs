@@ -133,6 +133,7 @@ export function lerDjen(resposta) {
       texto: limpa(String(pega(x, 'texto')).replace(/<[^>]+>/g, ' ')),
       link: String(pega(x, 'link')),
       documento: String(pega(x, 'id', 'hash')),
+      oabs: Array.isArray(x.oabs_consultadas) ? x.oabs_consultadas : [],
     };
   });
 }

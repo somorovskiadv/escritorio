@@ -22,11 +22,11 @@ const AGENTES = [
     id: 'prazos',
     nome: 'Prazos',
     icone: '⚖️',
-    descricao: 'Lê as publicações do Recorte Digital da OAB/DF (e-mails no Gmail) e do DJEN pela OAB/DF 70.254, identifica os prazos e sugere a data-limite em dias úteis.',
+    descricao: 'Lê as publicações do Recorte Digital da OAB/DF (e-mails da Dra. Flavia no Gmail) e do DJEN pelas OABs/DF 70.254 (Dra. Flavia) e 75.783 (Dr. Pacheco), identifica os prazos e sugere a data-limite em dias úteis.',
     quando: 'Dias úteis, por volta das 7h',
     fontes: [
       { id: 'recorte', nome: 'Recorte Digital OAB/DF (Gmail)' },
-      { id: 'djen', nome: 'DJEN – OAB/DF 70.254 (pela Área do Cliente)' },
+      { id: 'djen', nome: 'DJEN – OABs/DF 70.254 e 75.783 (pela Área do Cliente)' },
     ],
     preparo: [
       'Publicar a nova versão da Área do Cliente (consulta ao DJEN)',
@@ -152,11 +152,17 @@ function processoPorNumero(numero) {
   const n = soDigitos(numero);
   return n ? db.processos.find((p) => soDigitos(p.numero) === n) : null;
 }
+/* Advogados da equipe cujas OABs receberam a publicação (campo oabs, ex.: ["75783/DF"]). */
+function advogadosDaPublicacao(s) {
+  const alvo = new Set((s.oabs || []).map((o) => String(o).replace(/\D/g, '')));
+  return usuarios().filter((u) => u.oab && alvo.has(String(u.oab).replace(/\D/g, '')));
+}
 function cartaoSugestao(s) {
   const p = processoPorNumero(s.processo), c = p && cliente(p.cliente_id);
+  const advs = advogadosDaPublicacao(s);
   const pr = s.prazo || {};
   const jaExiste = p && pr.data_limite ? db.prazos.filter((z) => z.processo_id === p.id && z.status !== 'cumprido' && Math.abs(diasAte(z.data) - diasAte(pr.data_limite)) <= 3) : [];
-  const resp = (p && p.responsavel) || usuarioAtual;
+  const resp = (p && p.responsavel) || (advs[0] && advs[0].ativo !== false && advs[0].id) || usuarioAtual;
   const conf = { alta: ['confiança alta', 'pago'], media: ['confiança média', 'aguardando'], baixa: ['confiança baixa — leia a publicação', 'atrasado'] }[s.confianca] || null;
   return `<article class="sugestao" data-sug="${esc(s.id)}">
     <div class="sug-topo">
@@ -164,6 +170,7 @@ function cartaoSugestao(s) {
         <h3>${esc(s.titulo_sugerido || s.tipo_ato || 'Prazo')}</h3>
         <p class="li-sub">${p ? `<a href="#/processos/${esc(p.id)}">${esc(s.processo)}</a>${c ? ' · ' + esc(c.nome) : ''}` : `${esc(s.processo || 'Sem número de processo')} · <span class="perigo">processo não cadastrado no app</span>`}</p>
         <p class="li-sub">${esc([s.orgao, s.tipo_ato].filter(Boolean).join(' · '))}</p>
+        ${advs.length || (s.oabs || []).length ? `<p class="li-sub">Publicação para: <strong>${esc(advs.length ? advs.map((u) => u.nome).join(' e ') : s.oabs.join(', '))}</strong></p>` : ''}
       </div>
       <div class="sug-selos">${conf ? `<span class="selo selo-${conf[1]}">${esc(conf[0])}</span>` : ''}${(s.fontes || []).map((f) => `<span class="selo selo-tipo">${esc(f === 'recorte' ? 'Recorte Digital' : f.toUpperCase())}</span>`).join('')}</div>
     </div>
@@ -276,8 +283,8 @@ function exemploAgente() {
     fontes: { recorte: { ok: true, itens: recorte }, djen: djen === null ? { ok: false, itens: 0, mensagem: 'o DJEN não respondeu a tempo' } : { ok: true, itens: djen } } });
   const util = (d) => { while ([0, 6].includes(dataDe(d).getDay())) d = somaDias(d, 1); return d; };
   const pub = somaDias(h, -1), disp = somaDias(h, -2);
-  const sug = (id, processo, titulo, tipo, dias, limite, resumo, trecho, fontes, conf, alertas) => ({
-    id, agente: 'prazos', criada_em: as(0, 6), fontes, processo, orgao: 'TJDFT – Vara fictícia', tipo_ato: tipo, data_disponibilizacao: disp,
+  const sug = (id, processo, titulo, tipo, dias, limite, resumo, trecho, fontes, conf, alertas, oabs = ['70254/DF']) => ({
+    id, agente: 'prazos', oabs, criada_em: as(0, 6), fontes, processo, orgao: 'TJDFT – Vara fictícia', tipo_ato: tipo, data_disponibilizacao: disp,
     titulo_sugerido: titulo, resumo, trecho, link: 'https://exemplo.jus.br/publicacao-ficticia', confianca: conf,
     prazo: { publicacao: pub, inicio: util(somaDias(pub, 1)), data_limite: limite, dias, contagem: 'uteis', alertas },
   });
@@ -289,7 +296,7 @@ function exemploAgente() {
         'Intimação da parte autora para apresentar réplica à contestação no prazo de 15 dias.', 'Fica a parte autora intimada a se manifestar sobre a contestação e documentos, no prazo de 15 (quinze) dias. (texto fictício)', ['recorte', 'djen'], 'alta',
         ['Feriados locais e forenses (estaduais, municipais, Justiça Federal) não são considerados: confira no calendário do tribunal.']),
       sug('prz-0000000000000002', '1009876-22.2026.4.01.3400', 'Manifestação sobre o laudo (fictício)', 'DESPACHO - Intimação', 5, util(somaDias(h, 6)),
-        'Prazo de 5 dias para as partes se manifestarem sobre o laudo pericial.', 'Vista às partes do laudo pericial pelo prazo comum de 5 (cinco) dias. (texto fictício)', ['djen'], 'media', []),
+        'Prazo de 5 dias para as partes se manifestarem sobre o laudo pericial.', 'Vista às partes do laudo pericial pelo prazo comum de 5 (cinco) dias. (texto fictício)', ['djen'], 'media', [], ['75783/DF']),
       sug('prz-0000000000000003', '0000999-99.2026.8.26.0100', 'Recolher custas (fictício)', 'DESPACHO - Intimação', 5, util(somaDias(h, 6)),
         'Determinação para recolher custas complementares em 5 dias, sob pena de cancelamento da distribuição.', 'Recolha a parte autora as custas complementares, em 5 dias, sob pena de cancelamento. (texto fictício)', ['recorte'], 'baixa',
         ['Processo não encontrado no cadastro do app.']),

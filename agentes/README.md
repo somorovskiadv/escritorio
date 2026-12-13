@@ -33,7 +33,7 @@ Este repositório é público: aqui ficam só o código, as instruções e dados
   "sugestoes": [
     { "id": "prz-<16 hex>", "agente": "prazos", "criada_em": "…", "fontes": ["recorte", "djen"],
       "processo": "0000001-11.2026.8.07.0001", "orgao": "…", "tipo_ato": "…", "data_disponibilizacao": "2026-12-10",
-      "titulo_sugerido": "…", "tipo_prazo": "Prazo processual", "resumo": "…", "trecho": "…", "link": "…",
+      "oabs": ["70254/DF"], "titulo_sugerido": "…", "tipo_prazo": "Prazo processual", "resumo": "…", "trecho": "…", "link": "…",
       "confianca": "alta | media | baixa",
       "prazo": { "publicacao": "2026-12-11", "inicio": "2026-12-14", "data_limite": "2026-12-18", "dias": 5,
                  "contagem": "uteis | corridos", "alertas": ["…"] } }
@@ -45,7 +45,8 @@ O arquivo guarda as últimas 30 execuções e as sugestões ainda não decididas
 
 ## Agente de Prazos
 
-- **Fontes:** e-mails do Recorte Digital da OAB/DF no Gmail; DJEN pela OAB/DF 70.254. O DJEN só responde a
+- **Fontes:** e-mails do Recorte Digital da OAB/DF no Gmail (Dra. Flavia); DJEN pelas OABs/DF 70.254 (Dra. Flavia)
+  e 75.783 (Dr. Pacheco). O DJEN só responde a
   acessos do Brasil, por isso é consultado pela Área do Cliente (servidor em São Paulo), rota
   `/api/escritorio/djen`, protegida pela chave de integração.
 - **Quando:** dias úteis, por volta das 7h (tarefa agendada do Claude).

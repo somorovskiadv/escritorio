@@ -88,10 +88,11 @@ test('e-mail sem publicações devolve lista vazia', () => {
 });
 
 test('lê a resposta do DJEN', () => {
-  const pubs = lerDjen({ items: [{ id: 77, data_disponibilizacao: '2026-12-10', siglaTribunal: 'TJDFT', nomeOrgao: '1ª Vara Cível de Brasília', tipoComunicacao: 'Intimação', tipoDocumento: 'Despacho', numeroprocessocommascara: '0000001-11.2026.8.07.0001', texto: '<p>Vistos. Intime-se a parte autora para, no prazo de cinco dias, juntar o comprovante de residência atualizado.</p>', link: 'https://exemplo.jus.br/x' }] });
+  const pubs = lerDjen({ items: [{ id: 77, data_disponibilizacao: '2026-12-10', siglaTribunal: 'TJDFT', nomeOrgao: '1ª Vara Cível de Brasília', tipoComunicacao: 'Intimação', tipoDocumento: 'Despacho', oabs_consultadas: ['70254/DF', '75783/DF'], numeroprocessocommascara: '0000001-11.2026.8.07.0001', texto: '<p>Vistos. Intime-se a parte autora para, no prazo de cinco dias, juntar o comprovante de residência atualizado.</p>', link: 'https://exemplo.jus.br/x' }] });
   assert.equal(pubs[0].processo, '0000001-11.2026.8.07.0001');
   assert.equal(pubs[0].orgao, 'TJDFT – 1ª Vara Cível de Brasília');
   assert.doesNotMatch(pubs[0].texto, /<p>/);
+  assert.deepEqual(pubs[0].oabs, ['70254/DF', '75783/DF']);
 });
 
 const sugestao = (pub, fonte, dias) => ({
