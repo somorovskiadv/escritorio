@@ -31,7 +31,10 @@ sugerir a data-limite**. Você **não lança prazos**: o escritório confirma ca
      do agente além do número do processo e do nome que já aparece na publicação.
    Baixe também o `escritorio-dados-agente.json` atual, se existir (`atual.json`); se não existir, siga sem ele.
 
-3. **Período.** Do dia seguinte à última execução com `status` `ok` ou `parcial` (campo `fim`) até hoje.
+3. **Período.** Do **mesmo dia** da última execução com `status` `ok` ou `parcial` (data do campo `fim`,
+   no horário de Brasília) até hoje — os recortes do DF e de SP às vezes chegam depois das 7h, e
+   repetir o dia não duplica nada (o `mesclar` junta publicações iguais). Na busca do Gmail, `after:`
+   recebe o dia anterior a essa data (o `after:` do Gmail não inclui o próprio dia em todos os fusos).
    Sem execução anterior, use os últimos 7 dias. No máximo 31 dias.
 
 4. **Fonte Recorte Digital (Gmail).** Busque `from:oabdf@recortedigital.adv.br after:AAAA/MM/DD`.
