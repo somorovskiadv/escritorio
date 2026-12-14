@@ -119,6 +119,13 @@ textarea { resize: vertical; }
 .btn-sec { background: #fff; color: var(--malva-escuro); }
 .btn-sec:hover { background: var(--malva-claro); filter: none; }
 .btn-whats { background: #1f7a4a; border-color: #1f7a4a; }
+.lista-aniv { list-style: none; margin: 0; padding: 0; }
+.lista-aniv li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--borda); flex-wrap: wrap; }
+.lista-aniv li:last-child { border-bottom: 0; }
+.lista-aniv .aniv-info { display: flex; flex-direction: column; min-width: 0; }
+.lista-aniv .aniv-hoje .aniv-info > a { font-weight: 700; }
+.lista-sem-data { columns: 2; margin: 8px 0 0; padding-left: 18px; }
+@media (max-width: 640px) { .lista-sem-data { columns: 1; } }
 .btn-perigo { background: var(--erro); border-color: var(--erro); }
 .btn-link { background: none; border: 0; padding: 4px 0; font: inherit; font-size: .9rem; color: var(--malva-escuro); cursor: pointer; text-decoration: underline; }
 .perigo { color: var(--erro); }
@@ -1028,8 +1035,8 @@ function exemplo() {
     { id: 'c1', tipo: 'PF', nome: 'Mariana Albuquerque Rocha', doc: '123.456.789-09', rg: '2.345.678 SSP/DF', nascimento: '1986-04-12', estado_civil: 'Casado(a)', profissao: 'Professora', telefone: '(61) 99876-5432', email: 'mariana.rocha@exemplo.com', cep: '70000-000', endereco: 'SQN 210, Bloco C', numero: '304', complemento: '', cidade: 'Brasília', uf: 'DF', origem: 'Indicação de cliente', observacoes: 'Prefere contato por WhatsApp, à tarde.' },
     { id: 'c2', tipo: 'PF', nome: 'João Batista Ferreira', doc: '987.654.321-00', rg: '', nascimento: '1971-09-30', estado_civil: 'Divorciado(a)', profissao: 'Motorista', telefone: '(61) 98123-4567', email: '', cep: '', endereco: 'QNM 12, Conjunto F', numero: '8', complemento: '', cidade: 'Ceilândia', uf: 'DF', origem: 'Instagram', observacoes: '' },
     { id: 'c3', tipo: 'PJ', nome: 'Construtora Horizonte Ltda', doc: '12.345.678/0001-95', rg: '', nascimento: '', estado_civil: '', profissao: '', telefone: '(61) 3333-2211', email: 'juridico@horizonte.exemplo.com', cep: '', endereco: 'SIA Trecho 3', numero: '120', complemento: 'Sala 4', cidade: 'Brasília', uf: 'DF', origem: 'Indicação', observacoes: 'Contato: Sr. Paulo (financeiro).' },
-    { id: 'c4', tipo: 'PF', nome: 'Helena Duarte Campos', doc: '456.789.123-45', rg: '', nascimento: '1990-01-22', estado_civil: 'Casado(a)', profissao: 'Enfermeira', telefone: '(61) 99654-3210', email: 'helena.campos@exemplo.com', cep: '', endereco: '', numero: '', complemento: '', cidade: 'Taguatinga', uf: 'DF', origem: 'Site', observacoes: '' },
-    { id: 'c5', tipo: 'PF', nome: 'Roberto Nogueira Lima', doc: '321.654.987-11', rg: '', nascimento: '1979-07-03', estado_civil: 'Solteiro(a)', profissao: 'Auxiliar de logística', telefone: '(61) 99111-2233', email: '', cep: '', endereco: '', numero: '', complemento: '', cidade: 'Samambaia', uf: 'DF', origem: 'Indicação', observacoes: '' },
+    { id: 'c4', tipo: 'PF', nome: 'Helena Duarte Campos', doc: '456.789.123-45', rg: '', nascimento: '1990' + d(2).slice(4), estado_civil: 'Casado(a)', profissao: 'Enfermeira', telefone: '(61) 99654-3210', email: 'helena.campos@exemplo.com', cep: '', endereco: '', numero: '', complemento: '', cidade: 'Taguatinga', uf: 'DF', origem: 'Site', observacoes: '' },
+    { id: 'c5', tipo: 'PF', nome: 'Roberto Nogueira Lima', doc: '321.654.987-11', rg: '', nascimento: '1979' + h.slice(4), estado_civil: 'Solteiro(a)', profissao: 'Auxiliar de logística', telefone: '(61) 99111-2233', email: '', cep: '', endereco: '', numero: '', complemento: '', cidade: 'Samambaia', uf: 'DF', origem: 'Indicação', observacoes: '' },
   ];
   const processos = [
     { id: 'p1', cliente_id: 'c1', numero: '0712345-10.2026.8.07.0001', area: 'Consumidor', acao: 'Indenização por cobrança indevida', status: 'ativo', responsavel: 'flavia', tribunal: 'TJDFT', orgao: '1ª Vara Cível de Brasília', comarca: 'Brasília/DF', parte_contraria: 'Banco Exemplo S.A.', polo: 'Autor', valor_causa: '18500', distribuicao: d(-75), descricao: 'Cobranças de tarifas não contratadas e negativação indevida. Pedido de danos morais.',
@@ -1197,7 +1204,89 @@ function vPainel() {
         <a class="contexto" href="#/processos/${esc(a.proc.id)}">${esc(rotuloProcesso(a.proc))}</a>
       </li>`).join('')}</ul>` : '<p class="vazio">Nenhum andamento registrado.</p>'}
     </section>
-  </div>`;
+  </div>
+  ${cartaoAniversariantes()}`;
+}
+
+/* ================= Aniversariantes ================= */
+const MSG_ANIVERSARIO = 'Feliz aniversário, {nome}! 🎂 Que este novo ciclo seja leve e cheio de coisas boas. Abraço de toda a equipe Somorovski Advocacia';
+const ANIV_DIAS_ANTES = 3;   // mostra aniversários de até 3 dias atrás que ainda não receberam mensagem
+const ANIV_DIAS_DEPOIS = 7;
+
+function primeiroNome(nome) {
+  const p = String(nome || '').trim().split(/\s+/)[0] || '';
+  return p.charAt(0).toLocaleUpperCase('pt-BR') + p.slice(1).toLocaleLowerCase('pt-BR');
+}
+function msgAniversario(c) { return MSG_ANIVERSARIO.replace('{nome}', primeiroNome(c.nome)); }
+
+function dataAniversario(ano, m, d) {
+  // quem nasceu em 29/02 comemora em 28/02 nos anos não bissextos
+  const dt = new Date(ano, m - 1, d);
+  return dt.getMonth() === m - 1 ? dt : new Date(ano, m - 1, d - 1);
+}
+
+function aniversariantes() {
+  const agora = new Date();
+  const h = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  const lista = [];
+  for (const c of db.clientes) {
+    if (c.tipo === 'PJ' || !/^\d{4}-\d{2}-\d{2}/.test(c.nascimento || '')) continue;
+    const [a, m, d] = c.nascimento.slice(0, 10).split('-').map(Number);
+    if (!m || !d) continue;
+    let dt = dataAniversario(h.getFullYear(), m, d);
+    let dias = Math.round((dt - h) / 864e5);
+    if (dias < -ANIV_DIAS_ANTES) { dt = dataAniversario(h.getFullYear() + 1, m, d); dias = Math.round((dt - h) / 864e5); }
+    if (dias > ANIV_DIAS_DEPOIS) continue;
+    const ano = String(dt.getFullYear());
+    const enviado = c.parabens_enviado === ano;
+    if (dias < 0 && enviado) continue;
+    lista.push({ c, dias, dt, ano, enviado, idade: dt.getFullYear() - a });
+  }
+  return lista.sort((x, y) => x.dias - y.dias || x.c.nome.localeCompare(y.c.nome));
+}
+
+function quandoAniversario(x) {
+  if (x.dias === 0) return 'hoje 🎂';
+  if (x.dias === 1) return 'amanhã';
+  if (x.dias === -1) return 'ontem';
+  if (x.dias < 0) return `há ${-x.dias} dias`;
+  return fmtDataSemana(isoLocal(x.dt));
+}
+
+function cartaoAniversariantes() {
+  const pf = db.clientes.filter((c) => c.tipo !== 'PJ');
+  if (!pf.length) return '';
+  const lista = aniversariantes();
+  const semData = pf.filter((c) => !c.nascimento).sort((a, b) => a.nome.localeCompare(b.nome));
+  const item = (x) => {
+    const tel = soDigitos(x.c.telefone);
+    const msg = msgAniversario(x.c);
+    const botao = tel.length >= 10
+      ? `<a class="btn ${x.enviado ? 'btn-sec' : 'btn-whats'} btn-pq" target="_blank" rel="noopener" data-acao="parabens" data-id="${esc(x.c.id)}" data-ano="${x.ano}" href="https://wa.me/55${tel}?text=${encodeURIComponent(msg)}">${x.enviado ? 'Enviar de novo' : 'Enviar parabéns'}</a>`
+      : x.c.email
+        ? `<a class="btn ${x.enviado ? 'btn-sec' : ''} btn-pq" data-acao="parabens" data-id="${esc(x.c.id)}" data-ano="${x.ano}" href="mailto:${esc(x.c.email)}?subject=${encodeURIComponent('Feliz aniversário!')}&body=${encodeURIComponent(msg)}">${x.enviado ? 'Enviar de novo' : 'Parabéns por e-mail'}</a>`
+        : '<span class="li-sub">sem celular nem e-mail</span>';
+    return `<li class="${x.dias === 0 ? 'aniv-hoje' : ''}">
+      <span class="aniv-info"><a href="#/clientes/${esc(x.c.id)}">${esc(x.c.nome)}</a><span class="li-sub">${esc(quandoAniversario(x))} · faz ${x.idade} anos${x.enviado ? ' · <strong>parabéns enviado ✓</strong>' : ''}</span></span>
+      <span class="aniv-acao">${botao}</span>
+    </li>`;
+  };
+  return `
+  <section class="cartao">
+    <h2>Aniversariantes</h2>
+    ${lista.length ? `<ul class="lista-aniv">${lista.map(item).join('')}</ul>` : `<p class="vazio">Nenhum aniversário nos próximos ${ANIV_DIAS_DEPOIS} dias.</p>`}
+    ${semData.length ? `<details><summary class="dica" style="cursor:pointer">${semData.length} cliente${semData.length === 1 ? '' : 's'} ainda sem data de nascimento</summary>
+      <ul class="lista-sem-data">${semData.map((c) => `<li><a href="#/clientes/${esc(c.id)}">${esc(c.nome)}</a></li>`).join('')}</ul></details>` : ''}
+  </section>`;
+}
+
+function marcarParabens(id, ano) {
+  const c = cliente(id);
+  if (!c || c.parabens_enviado === ano) return;
+  c.parabens_enviado = ano;
+  tocar(c);
+  salvar();
+  setTimeout(render, 0);   // depois que o link abrir o WhatsApp
 }
 
 const filtros = { prazoStatus: 'pendente', prazoResp: '', prazoTipo: '', procStatus: 'andamento', procBusca: '', cliBusca: '' };
@@ -3125,6 +3214,7 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   const { acao, id } = b.dataset;
   switch (acao) {
+    case 'parabens': marcarParabens(id, b.dataset.ano); break;
     case 'google-conectar': conectarGoogle(); break;
     case 'google-listar':
       if (!googleOk()) { conectarGoogle(); break; }
