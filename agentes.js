@@ -218,7 +218,7 @@ function vAgentes(aba) {
     : !AG.arquivo && !AG.erro ? `<div class="faixa-google">Nenhum agente gravou dados ainda. Quando rodar, ele cria o arquivo <code>${ARQUIVO_AGENTE}</code> na pasta do escritório, e este painel se atualiza sozinho.</div>` : '';
   const erro = AG.erro ? `<div class="aviso-erro">${esc(AG.erro)}</div>` : '';
   if (aba === 'fila') {
-    const recentes = db.decisoes_agentes.slice().sort((a, b) => (b.em || '').localeCompare(a.em || '')).slice(0, 15);
+    const recentes = db.decisoes_agentes.filter((d) => d.agente !== 'importacao').sort((a, b) => (b.em || '').localeCompare(a.em || '')).slice(0, 15);
     return `<div class="cabecalho"><h1>Agentes</h1></div>${abas}${aviso}${erro}
       <p class="dica">Os prazos abaixo foram encontrados pelos agentes e <strong>ainda não estão na agenda</strong>. Ao confirmar, o prazo entra na agenda do escritório. Confira a data: feriados locais podem mudar a contagem.</p>
       ${pend.length ? pend.map(cartaoSugestao).join('') : '<section class="cartao"><p class="ok-txt">Nenhum prazo aguardando confirmação ✓</p></section>'}

@@ -427,6 +427,15 @@ label.caixa input { width: auto; margin-top: 4px; }
 .ev.urgente { border-left-color: var(--atencao); background: var(--atencao-fundo); }
 .ev.cumprido { opacity: .6; text-decoration: line-through; border-left-color: var(--ok); }
 .ev-google { background: #f2f2f4; border-left-color: #8a8a96; }
+/* Importação */
+.imp .imp-form { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.imp-fonte { color: var(--suave); font-weight: 400; font-size: .72rem; }
+.imp-sub { margin: 14px 0 6px; font-size: .95rem; }
+fieldset.imp-proc { border: 1px solid var(--borda, #e6dde2); border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; min-width: 0; }
+.imp-feito { margin-bottom: 6px; }
+.imp-form .imp-num { grid-column: span 2; }
+.imp-form .imp-num input { font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .imp-form .imp-num { grid-column: auto; } }
 .ev .ev-num { font-variant-numeric: tabular-nums; font-weight: 600; word-break: break-all; }
 .prazo-proc-dados { margin-top: 3px; font-size: .92em; }
 .prazo-proc-dados strong { font-variant-numeric: tabular-nums; }
@@ -483,6 +492,7 @@ label.caixa input { width: auto; margin-top: 4px; }
 
 <script src="documentos.js"></script>
 <script src="agentes.js"></script>
+<script src="importacao.js"></script>
 <script>
 'use strict';
 
@@ -728,6 +738,7 @@ function verificarMudancas() {
   if (modo !== 'pasta' || document.hidden) return;
   fila = fila.then(async () => {
     if (typeof lerArquivoAgente === 'function' && (await lerArquivoAgente())) renderSeguro();
+    if (typeof lerArquivoImportacao === 'function' && (await lerArquivoImportacao().catch(() => false))) renderSeguro();
     if (await absorverConflitos()) { await sincronizar(); return; }
     let fh;
     try { fh = await pasta.getFileHandle(ARQUIVO); } catch (e) { return; }
@@ -759,6 +770,7 @@ async function abrirPasta(h) {
   if (gerarRecorrencias()) salvar();
   setTimeout(sincronizarPortal, 1500);
   if (typeof lerArquivoAgente === 'function') await lerArquivoAgente().catch(() => {});
+  if (typeof lerArquivoImportacao === 'function') await lerArquivoImportacao().catch(() => {});
   definirStatus('Dados carregados às ' + horaAgora());
   return true;
 }
@@ -1230,7 +1242,7 @@ function listaClientes() {
 
 function vClientes() {
   return `
-  <div class="cabecalho"><h1>Clientes</h1><div class="acoes">${portalAtivo() ? '<button type="button" class="btn btn-sec" data-acao="portal-importar">Atualizar da Área do Cliente</button>' : ''}<button type="button" class="btn" data-acao="novo-cliente">+ Novo cliente</button></div></div>
+  <div class="cabecalho"><h1>Clientes</h1><div class="acoes">${typeof itensImportacao === 'function' && itensImportacao().length ? `<a class="btn btn-sec" href="#/importar">Importar das pastas${pendentesImportacao().length ? ` (${pendentesImportacao().length})` : ''}</a>` : ''}${portalAtivo() ? '<button type="button" class="btn btn-sec" data-acao="portal-importar">Atualizar da Área do Cliente</button>' : ''}<button type="button" class="btn" data-acao="novo-cliente">+ Novo cliente</button></div></div>
   <div class="busca"><input type="search" data-busca="cliBusca" placeholder="Buscar por nome, CPF/CNPJ ou telefone" value="${esc(filtros.cliBusca)}" aria-label="Buscar clientes"></div>
   <div id="lista">${listaClientes()}</div>`;
 }
@@ -3070,6 +3082,7 @@ function render() {
   renderPendente = false;
   preencherUsuarios();
   if (modo === 'demo' && !AG.arquivo) AG.arquivo = exemploAgente();
+  if (modo === 'demo' && !IMP.arquivo) IMP.arquivo = exemploImportacao();
   definirStatus();
   const conectado = modo === 'pasta' || modo === 'demo';
   $('.menu').hidden = !conectado;
@@ -3090,6 +3103,7 @@ function render() {
     documentos: () => vDocumentos(id),
     documento: () => vDocumento(id),
     agentes: () => vAgentes(id),
+    importar: () => vImportar(),
     recibo: () => vRecibo(id, extra),
   };
   $('#app').innerHTML = (telas[sec] || vPainel)();
@@ -3191,7 +3205,7 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'portal-baixar': baixarDocPortal(id, b.dataset.nome); break;
-    default: if (typeof acaoDocumentos === 'function' && acaoDocumentos(acao, b, id)) break; if (typeof acaoAgentes === 'function') acaoAgentes(acao, b, id); break;
+    default: if (typeof acaoDocumentos === 'function' && acaoDocumentos(acao, b, id)) break; if (typeof acaoImportacao === 'function' && acaoImportacao(acao, b, id)) break; if (typeof acaoAgentes === 'function') acaoAgentes(acao, b, id); break;
     case 'editar-anotacao': formAnotacao(id); break;
     case 'excluir-anotacao':
       if (!confirm('Excluir esta anotação?')) break;
@@ -3222,7 +3236,7 @@ document.addEventListener('click', (e) => {
     case 'desconectar':
       if (!confirm('Desconectar este computador da pasta? Os dados continuam na pasta do OneDrive; para voltar, basta escolher a pasta de novo.')) break;
       guardaPasta('apagar').catch(() => {});
-      pasta = null; db = vazio(); modo = 'inicio'; AG.arquivo = null; AG.mod = 0; location.hash = '#/'; render();
+      pasta = null; db = vazio(); modo = 'inicio'; AG.arquivo = null; AG.mod = 0; IMP.arquivo = null; IMP.mod = 0; location.hash = '#/'; render();
       break;
     case 'fechar-modal': fecharModal(); break;
     case 'excluir-modal':
