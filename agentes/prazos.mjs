@@ -97,6 +97,22 @@ export function oabsNoTexto(t) {
   for (const m of s.matchAll(/OAB\s+([A-Z]{2})\s*0*(\d{3,7})\b/g)) achadas.add(`${m[2]}/${m[1]}`);
   return [...achadas];
 }
+/* Partes do processo citadas na publicação: "POLO ATIVO: X", "POLO PASSIVO: Y"
+   ou, na falta, "AUTOR : X", "EXEQUENTE : X", "RÉU : Y" etc. Devolve "A, B × C" (ou só um lado). */
+const ROT_ATIVO = 'AUTORA?|REQUERENTE|EXEQUENTE|RECLAMANTE|APELANTE|AGRAVANTE|IMPETRANTE|EMBARGANTE|RECORRENTE|INTERESSAD[OA]';
+const ROT_PASSIVO = 'R[ÉE]U|R[ÉE]|REQUERID[OA]|EXECUTAD[OA]|RECLAMAD[OA]|APELAD[OA]|AGRAVAD[OA]|IMPETRAD[OA]|EMBARGAD[OA]|RECORRID[OA]';
+export function partesNoTexto(t) {
+  const s = String(t || '').replace(/\r/g, '');
+  const pega = (re) => [...new Set([...s.matchAll(re)].map((m) => limpa(m[1]).replace(/\s*-\s*(CPF|CNPJ).*$/i, '')).filter((x) => x && x.length < 150))];
+  let ativo = pega(/^\s*POLO\s+ATIVO\s*:\s*([^\n]+)/gim);
+  let passivo = pega(/^\s*POLO\s+PASSIVO\s*:\s*([^\n]+)/gim);
+  if (!ativo.length) ativo = pega(new RegExp(`^\\s*(?:${ROT_ATIVO})\\s*(?:\\(A\\)|\\(S\\))?\\s*:\\s*([^\\n]+)`, 'gim'));
+  if (!passivo.length) passivo = pega(new RegExp(`^\\s*(?:${ROT_PASSIVO})\\s*(?:\\(A\\)|\\(S\\))?\\s*:\\s*([^\\n]+)`, 'gim'));
+  if (ativo.length && passivo.length) return `${ativo.join(', ')} × ${passivo.join(', ')}`;
+  if (ativo.length) return `${ativo.join(', ')} (polo ativo)`;
+  if (passivo.length) return `${passivo.join(', ')} (polo passivo)`;
+  return '';
+}
 export function lerRecorte(texto) {
   const t = String(texto || '').replace(/\r/g, '');
   const partes = t.split(/PUBLICA[ÇC][ÃA]O\s+\d+\s*\/\s*\d+/i);
@@ -122,6 +138,7 @@ export function lerRecorte(texto) {
       texto: corpo,
       link,
       documento: campo('Identificador do documento'),
+      partes: partesNoTexto(b),
       oabs: oabsDoEmail.length ? oabsDoEmail : oabsNoTexto(b),
     };
   }).filter((p) => p.processo || p.texto);
@@ -169,11 +186,11 @@ export function mesclar({ atual, novas = [], execucao, decididas = [], hoje }) {
   const decid = new Set(decididas);
   const base = atual && atual.versao ? atual : { versao: VERSAO_ARQUIVO, execucoes: [], sugestoes: [] };
   const limite = somaDias(hoje, -DIAS_GUARDAR);
-  const lista = (base.sugestoes || []).filter((s) => !decid.has(s.id) && (s.data_disponibilizacao || '') >= limite);
+  // As já decididas continuam no arquivo (o app as tira da fila) para o app conferir os dados do prazo lançado.
+  const lista = (base.sugestoes || []).filter((s) => (s.data_disponibilizacao || '') >= limite);
   let acrescentadas = 0;
   for (const n of novas) {
     const s = { ...n, id: n.id || idSugestao(n) };
-    if (decid.has(s.id)) continue;
     const igual = lista.find((x) => x.id === s.id || parecida(x, s));
     if (igual) {
       igual.fontes = [...new Set([...(igual.fontes || []), ...(s.fontes || [])])];

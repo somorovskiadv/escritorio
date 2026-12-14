@@ -58,11 +58,30 @@ async function lerArquivoAgente() {
     const a = JSON.parse(await f.text());
     if (!arquivoAgenteValido(a)) throw new Error('formato');
     AG.arquivo = a; AG.erro = '';
+    if (completarPrazosDoAgente()) salvar();
   } catch (e) {
     AG.erro = 'O arquivo dos agentes não pôde ser lido agora (o OneDrive pode estar sincronizando). O app tenta de novo sozinho.';
   }
   AG.mod = f.lastModified;
   return true;
+}
+
+/* Prazos confirmados antes de o app guardar número e partes: completa com os dados da sugestão
+   (o arquivo do agente mantém as sugestões decididas por 60 dias). Só preenche campos vazios. */
+function completarPrazosDoAgente() {
+  const sugs = (AG.arquivo && AG.arquivo.sugestoes) || [];
+  if (!sugs.length || !db || !db.prazos) return false;
+  let mudou = false;
+  for (const z of db.prazos) {
+    const sid = z.origem && z.origem.sugestao_id;
+    const s = sid && sugs.find((x) => x.id === sid);
+    if (!s) continue;
+    const campos = { num_processo: s.processo, partes: s.partes, orgao: s.orgao, link_publicacao: s.link };
+    let tocou = false;
+    for (const [k, v] of Object.entries(campos)) if (v && !z[k]) { z[k] = v; tocou = true; }
+    if (tocou) { tocar(z); mudou = true; }
+  }
+  return mudou;
 }
 
 /* ---------- Situação e pendências ---------- */
@@ -167,6 +186,7 @@ function cartaoSugestao(s) {
       <div>
         <h3>${esc(s.titulo_sugerido || s.tipo_ato || 'Prazo')}</h3>
         <p class="li-sub">${p ? `<a href="#/processos/${esc(p.id)}">${esc(s.processo)}</a>${c ? ' · ' + esc(c.nome) : ''}` : `${esc(s.processo || 'Sem número de processo')} · <span class="perigo">processo não cadastrado no app</span>`}</p>
+        ${s.partes ? `<p class="li-sub">Partes: <strong>${esc(s.partes)}</strong></p>` : ''}
         <p class="li-sub">${esc([s.orgao, s.tipo_ato].filter(Boolean).join(' · '))}</p>
         ${advs.length || (s.oabs || []).length ? `<p class="li-sub">Publicação para: <strong>${esc(advs.length ? advs.map((u) => u.nome).join(' e ') : s.oabs.join(', '))}</strong></p>` : ''}
       </div>
@@ -230,7 +250,7 @@ function confirmarSugestao(id) {
   const pr = s.prazo || {};
   const z = tocar({
     id: uid(), criado_em: agoraISO(), criado_por: usuarioAtual,
-    processo_id: v.processo_id || '', titulo: v.titulo || s.titulo_sugerido || 'Prazo', tipo: v.tipo || 'Prazo processual',
+    processo_id: v.processo_id || '', num_processo: s.processo || '', partes: s.partes || '', orgao: s.orgao || '', link_publicacao: s.link || '', titulo: v.titulo || s.titulo_sugerido || 'Prazo', tipo: v.tipo || 'Prazo processual',
     data: v.data, hora: '', responsavel: v.responsavel || usuarioAtual, status: 'pendente',
     observacoes: [`Sugerido pelo agente de Prazos (${(s.fontes || []).map((f) => (f === 'recorte' ? 'Recorte Digital' : f.toUpperCase())).join(' e ')}) e confirmado por ${nomeUsuario(usuarioAtual)}.`,
       `Publicação disponibilizada em ${fmtData(s.data_disponibilizacao)}${pr.dias ? `; prazo de ${pr.dias} dias ${pr.contagem === 'corridos' ? 'corridos' : 'úteis'}` : ''}${pr.data_limite && pr.data_limite !== v.data ? `; data sugerida pelo agente: ${fmtData(pr.data_limite)}` : ''}.`,
@@ -282,7 +302,7 @@ function exemploAgente() {
   const util = (d) => { while ([0, 6].includes(dataDe(d).getDay())) d = somaDias(d, 1); return d; };
   const pub = somaDias(h, -1), disp = somaDias(h, -2);
   const sug = (id, processo, titulo, tipo, dias, limite, resumo, trecho, fontes, conf, alertas, oabs = ['70254/DF']) => ({
-    id, agente: 'prazos', oabs, criada_em: as(0, 6), fontes, processo, orgao: 'TJDFT – Vara fictícia', tipo_ato: tipo, data_disponibilizacao: disp,
+    id, agente: 'prazos', oabs, criada_em: as(0, 6), fontes, processo, partes: { 'prz-0000000000000001': 'ANA EXEMPLO FICTICIA × BANCO EXEMPLO S.A.', 'prz-0000000000000002': 'JOÃO FICTICIO × INSS', 'prz-0000000000000003': 'EMPRESA FICTICIA LTDA (polo ativo)' }[id] || '', orgao: 'TJDFT – Vara fictícia', tipo_ato: tipo, data_disponibilizacao: disp,
     titulo_sugerido: titulo, resumo, trecho, link: 'https://exemplo.jus.br/publicacao-ficticia', confianca: conf,
     prazo: { publicacao: pub, inicio: util(somaDias(pub, 1)), data_limite: limite, dias, contagem: 'uteis', alertas },
   });

@@ -109,7 +109,7 @@ const sugestao = (pub, fonte, dias) => ({
 });
 const execucao = (fim) => ({ agente: 'prazos', id: 'exec-' + fim, inicio: fim, fim, status: 'ok', fontes: { recorte: { ok: true, itens: 1 }, djen: { ok: true, itens: 1 } } });
 
-test('mesclar junta as fontes, não duplica e tira o que já foi decidido', () => {
+test('mesclar junta as fontes, não duplica e mantém o que já foi decidido (fora da fila do app)', () => {
   const [p1, p2] = lerRecorte(EMAIL_FICTICIO);
   const [d1] = lerDjen({ items: [{ data_disponibilizacao: '2026-12-10', numeroprocessocommascara: p1.processo, texto: 'Vistos. Intime-se a parte autora para, no prazo de cinco dias, juntar o comprovante de residencia atualizado. Int.' }] });
   const a = mesclar({ atual: null, novas: [sugestao(p1, 'recorte', 5), sugestao(p2, 'recorte', 15), sugestao(d1, 'djen', 5)], execucao: execucao('2026-12-12T09:46:00Z'), hoje: '2026-12-12' });
@@ -119,12 +119,23 @@ test('mesclar junta as fontes, não duplica e tira o que já foi decidido', () =
   assert.deepEqual(validarArquivo(a), []);
   // dia seguinte: a 1ª foi confirmada no app; a mesma publicação chega de novo
   const b = mesclar({ atual: a, novas: [sugestao(p1, 'recorte', 5)], execucao: execucao('2026-12-14T09:46:00Z'), decididas: [idSugestao(p1)], hoje: '2026-12-14' });
-  assert.equal(b.sugestoes.length, 1);
+  assert.equal(b.sugestoes.length, 2, 'a decidida continua no arquivo para o app completar o prazo');
+  assert.equal(b.sugestoes.filter((x) => x.id === idSugestao(p1)).length, 1, 'e não é duplicada');
   assert.equal(b.execucoes.length, 2);
   assert.equal(b.execucoes[0].novas_sugestoes, 0);
   // 70 dias depois, sugestões antigas saem
   const c = mesclar({ atual: b, novas: [], execucao: execucao('2027-02-20T09:46:00Z'), hoje: '2027-02-20' });
   assert.equal(c.sugestoes.length, 0);
+});
+
+test('partes do processo: POLO ATIVO / POLO PASSIVO e rótulos como AUTOR / RÉU', () => {
+  const base = 'Resultado da Busca\nPUBLICAÇÃO 1 / 1\nProcesso: 0000004-44.2026.8.07.0001\nData da Disponibilização: 10/12/2026\nFonte: TJDFT\nDESPACHO - Intimação\n\n';
+  const [a] = lerRecorte(base + 'Vistos. (fictício)\nPOLO ATIVO: EMPRESA FICTICIA LTDA\nPOLO PASSIVO: FULANO DE TAL EXEMPLO\nPOLO PASSIVO: BELTRANA EXEMPLO\nADVOGADO: X - OAB: 070254/DF');
+  assert.equal(a.partes, 'EMPRESA FICTICIA LTDA × FULANO DE TAL EXEMPLO, BELTRANA EXEMPLO');
+  const [b] = lerRecorte(base + 'AUTOR : FULANA EXEMPLO\nADVOGADO (A) : X (OAB DF070254)\nRÉU : BANCO FICTICIO S.A.\nVistos.');
+  assert.equal(b.partes, 'FULANA EXEMPLO × BANCO FICTICIO S.A.');
+  const [c] = lerRecorte(base + 'Vistos.\nPOLO ATIVO: SÓ O AUTOR FICTICIO');
+  assert.equal(c.partes, 'SÓ O AUTOR FICTICIO (polo ativo)');
 });
 
 test('o arquivo do agente não pode carregar dados do escritório', () => {

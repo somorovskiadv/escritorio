@@ -427,6 +427,10 @@ label.caixa input { width: auto; margin-top: 4px; }
 .ev.urgente { border-left-color: var(--atencao); background: var(--atencao-fundo); }
 .ev.cumprido { opacity: .6; text-decoration: line-through; border-left-color: var(--ok); }
 .ev-google { background: #f2f2f4; border-left-color: #8a8a96; }
+.ev .ev-num { font-variant-numeric: tabular-nums; font-weight: 600; word-break: break-all; }
+.prazo-proc-dados { margin-top: 3px; font-size: .92em; }
+.prazo-proc-dados strong { font-variant-numeric: tabular-nums; }
+.prazo-partes { color: var(--texto); margin-top: 1px; }
 .mais { background: none; border: 0; font: inherit; font-size: .75rem; color: var(--malva-escuro); cursor: pointer; text-align: left; padding: 2px 4px; }
 .legenda { font-size: .8rem; color: var(--suave); margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .legenda .amostra { display: inline-block; width: auto; cursor: default; }
@@ -1085,15 +1089,38 @@ function rotuloProcesso(p) { const c = cliente(p.cliente_id); return `${c ? c.no
 /* ================= Componentes ================= */
 const selo = (status) => `<span class="selo selo-${esc(status)}">${esc(STATUS_PROC[status] || status)}</span>`;
 
+/* Número, partes e juízo do processo de um prazo: do processo cadastrado ou, se não houver,
+   do que veio com o prazo (por exemplo, da publicação lida pelo agente). */
+function dadosProcessoPrazo(z) {
+  const proc = z.processo_id && processo(z.processo_id);
+  const cli = proc && cliente(proc.cliente_id);
+  const partesProc = proc ? [cli && cli.nome, proc.parte_contraria].filter(Boolean).join(' × ') : '';
+  return {
+    proc,
+    numero: (proc && proc.numero) || z.num_processo || '',
+    partes: partesProc || z.partes || "",
+    orgao: (proc && proc.orgao) || z.orgao || '',
+    link: z.link_publicacao || '',
+  };
+}
+function linhasProcessoPrazo(z) {
+  const d = dadosProcessoPrazo(z);
+  if (!d.numero && !d.partes && !d.proc) return '';
+  const num = d.numero ? `Processo nº <strong>${esc(d.numero)}</strong>` : 'Processo sem número';
+  return `<div class="prazo-proc-dados">
+    ${d.proc ? `<a class="prazo-proc" href="#/processos/${esc(d.proc.id)}">${num}</a>` : `<span>${num}</span>`}${d.orgao ? `<div class="li-sub">${esc(d.orgao)}</div>` : ''}
+    ${d.partes ? `<div class="prazo-partes">${esc(d.partes)}</div>` : ''}
+    ${d.link ? `<a class="li-sub" href="${esc(d.link)}" target="_blank" rel="noopener noreferrer">Abrir a publicação →</a>` : ''}
+  </div>`;
+}
 function itemPrazo(p, { mostrarProcesso = true } = {}) {
-  const proc = p.processo_id && processo(p.processo_id);
   const feito = p.status === 'cumprido';
   return `<li class="prazo ${classePrazo(p)}">
     <button type="button" class="check" data-acao="alternar-prazo" data-id="${esc(p.id)}" title="${feito ? 'Marcar como pendente' : 'Marcar como cumprido'}" aria-label="${feito ? 'Marcar como pendente' : 'Marcar como cumprido'}">${feito ? '✓' : ''}</button>
     <div class="prazo-corpo">
       <span class="prazo-titulo">${esc(p.titulo)}</span><span class="selo selo-tipo">${esc(p.tipo)}</span>
       <div class="prazo-info">${fmtDataSemana(p.data)}${p.hora ? ' · ' + esc(p.hora) : ''} · <span class="quando">${rotuloPrazo(p)}</span>${p.responsavel ? ' · ' + esc(nomeUsuario(p.responsavel)) : ''}</div>
-      ${proc && mostrarProcesso ? `<a class="prazo-proc" href="#/processos/${esc(proc.id)}">${esc(rotuloProcesso(proc))}</a>` : ''}
+      ${mostrarProcesso ? linhasProcessoPrazo(p) : ''}
       ${p.observacoes ? `<div class="prazo-info texto-longo">${esc(p.observacoes)}</div>` : ''}
     </div>
     <button type="button" class="btn-link" data-acao="editar-prazo" data-id="${esc(p.id)}">Editar</button>
@@ -2445,9 +2472,9 @@ function itensDoDia(dia, eventos) {
 }
 function itemAgenda(it) {
   if (it.z) {
-    const z = it.z, proc = z.processo_id && processo(z.processo_id), cli = proc && cliente(proc.cliente_id);
-    const dica = [z.titulo, z.tipo, cli && cli.nome, z.responsavel && nomeUsuario(z.responsavel)].filter(Boolean).join(' · ');
-    return `<button type="button" class="ev ${classePrazo(z)}" data-acao="editar-prazo" data-id="${esc(z.id)}" title="${esc(dica)}">${it.hora ? `<span class="h">${esc(it.hora)}</span>` : ''}${esc(z.titulo)}${cli ? `<span class="ev-sub">${esc(cli.nome)}</span>` : ''}</button>`;
+    const z = it.z, d = dadosProcessoPrazo(z);
+    const dica = [z.titulo, z.tipo, d.numero && 'Processo nº ' + d.numero, d.partes, d.orgao, z.responsavel && 'Responsável: ' + nomeUsuario(z.responsavel)].filter(Boolean).join('\n');
+    return `<button type="button" class="ev ${classePrazo(z)}" data-acao="editar-prazo" data-id="${esc(z.id)}" title="${esc(dica)}">${it.hora ? `<span class="h">${esc(it.hora)}</span>` : ''}${esc(z.titulo)}${d.numero ? `<span class="ev-sub ev-num">${esc(d.numero)}</span>` : ''}${d.partes ? `<span class="ev-sub">${esc(d.partes)}</span>` : ''}</button>`;
   }
   const e = it.e;
   return `<a class="ev ev-google" href="${esc(e.link)}" target="_blank" rel="noopener" style="border-left-color:${corSegura(e.cor)}" title="${esc(e.titulo + (e.local ? ' · ' + e.local : '') + ' (Google Agenda)')}">${it.hora ? `<span class="h">${esc(it.hora)}</span>` : ''}${esc(e.titulo)}</a>`;
@@ -2669,7 +2696,10 @@ const camposPrazo = () => [
     { n: 'data', r: 'Data', t: 'date', req: true },
     { n: 'hora', r: 'Horário', t: 'time' },
     { n: 'responsavel', r: 'Responsável', t: 'select', op: usuariosAtivos().map((u) => [u.id, u.nome]), padrao: usuarioAtual },
-    { n: 'processo_id', r: 'Processo', t: 'select', largo: true, vazio: 'Sem processo vinculado', op: db.processos.slice().sort((a, b) => rotuloProcesso(a).localeCompare(rotuloProcesso(b), 'pt-BR')).map((p) => [p.id, rotuloProcesso(p)]) },
+    { n: 'processo_id', r: 'Processo cadastrado', t: 'select', largo: true, vazio: 'Sem processo vinculado', op: db.processos.slice().sort((a, b) => rotuloProcesso(a).localeCompare(rotuloProcesso(b), 'pt-BR')).map((p) => [p.id, rotuloProcesso(p)]) },
+    { n: 'num_processo', r: 'Nº do processo', dica: '(se não estiver cadastrado acima)', attrs: 'maxlength="40" placeholder="0000000-00.0000.0.00.0000"' },
+    { n: 'orgao', r: 'Juízo / órgão', attrs: 'maxlength="200"' },
+    { n: 'partes', r: 'Partes', largo: true, attrs: 'maxlength="400" placeholder="Ex.: Fulano de Tal × Empresa Exemplo Ltda"' },
     { n: 'status', r: 'Situação', t: 'select', op: [['pendente', 'Pendente'], ['cumprido', 'Cumprido']], padrao: 'pendente', vazio: false },
     { n: 'observacoes', r: 'Observações', t: 'textarea', largo: true },
     ...(agendaEscritorio() ? [{ n: 'no_google', r: `Mostrar na agenda do escritório no Google (“${agendaEscritorio().nome}”)`, t: 'checkbox' }] : []),

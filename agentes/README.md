@@ -32,7 +32,7 @@ Este repositório é público: aqui ficam só o código, as instruções e dados
   ],
   "sugestoes": [
     { "id": "prz-<16 hex>", "agente": "prazos", "criada_em": "…", "fontes": ["recorte", "djen"],
-      "processo": "0000001-11.2026.8.07.0001", "orgao": "…", "tipo_ato": "…", "data_disponibilizacao": "2026-12-10",
+      "processo": "0000001-11.2026.8.07.0001", "partes": "Autor × Réu", "orgao": "…", "tipo_ato": "…", "data_disponibilizacao": "2026-12-10",
       "oabs": ["70254/DF"], "titulo_sugerido": "…", "tipo_prazo": "Prazo processual", "resumo": "…", "trecho": "…", "link": "…",
       "confianca": "alta | media | baixa",
       "prazo": { "publicacao": "2026-12-11", "inicio": "2026-12-14", "data_limite": "2026-12-18", "dias": 5,
@@ -41,7 +41,8 @@ Este repositório é público: aqui ficam só o código, as instruções e dados
 }
 ```
 
-O arquivo guarda as últimas 30 execuções e as sugestões ainda não decididas dos últimos 60 dias.
+O arquivo guarda as últimas 30 execuções e as sugestões dos últimos 60 dias. As já confirmadas ou descartadas
+saem da fila do app, mas ficam no arquivo para o app completar os dados do prazo lançado (número e partes).
 
 ## Agente de Prazos
 

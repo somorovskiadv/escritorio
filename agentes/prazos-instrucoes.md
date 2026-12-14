@@ -52,7 +52,9 @@ sugerir a data-limite**. Você **não lança prazos**: o escritório confirma ca
    junta numa sugestão só; junte também os `oabs`). Use `fontes: ["recorte"]`.
    Gere uma sugestão quando houver **prazo, intimação para manifestar/cumprir, audiência ou perícia
    marcada**. Para cada uma, monte o objeto (formato no README desta pasta):
-   - `processo`, `orgao`, `tipo_ato`, `data_disponibilizacao`, `link`, `fontes`;
+   - `processo` (**sempre** o número completo), `orgao`, `tipo_ato`, `data_disponibilizacao`, `link`, `fontes`;
+   - `partes`: os nomes das partes, como "Fulano × Empresa Ltda" (o comando `recorte` já tenta tirar dos
+     campos POLO ATIVO / POLO PASSIVO; se vier vazio, escreva a partir do texto da publicação);
    - `trecho`: até 600 caracteres do texto que contém o prazo;
    - `resumo`: 1 ou 2 frases simples (o que fazer e em quanto tempo);
    - `titulo_sugerido`: curto (ex.: "Réplica à contestação", "Comprovar envio do ofício");
