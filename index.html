@@ -2157,7 +2157,7 @@ const ROTULOS_CAMPOS = { nome: 'nome', doc: 'CPF', rg: 'RG', nascimento: 'nascim
 const portalCfg = () => (db.config && db.config.portal) || null;
 const portalAtivo = () => modo === 'pasta' && !!(portalCfg() && portalCfg().chave);
 const portalUrl = () => ((portalCfg() || {}).url || PORTAL_PADRAO).replace(/\/+$/, '');
-const P = { fichas: {}, carregando: {}, erro: '' };
+const P = { fichas: {}, carregando: {}, criando: {}, erro: '' };
 const MSG_PORTAL = {
   'sem-configuracao': 'A Área do Cliente ainda não foi ligada (Dados → Área do Cliente).',
   'sem-conexao': 'Não foi possível falar com a Área do Cliente. Confira a internet e o endereço.',
@@ -2252,8 +2252,9 @@ function conteudoPortal(c) {
   const cab = (extra = '') => `<div class="cab-cartao"><h2>Área do Cliente</h2><span class="acoes">${extra}<button type="button" class="btn-link" data-acao="portal-recarregar" data-id="${esc(c.id)}">atualizar</button></span></div>`;
   if (!f) return cab() + '<p class="vazio">Carregando…</p>';
   if (f.erro === 'cliente_nao_encontrado') {
-    return cab() + `<p>Este cliente ainda não está cadastrado na Área do Cliente. <a href="${esc(portalUrl())}/escritorio/clientes/novo" target="_blank" rel="noopener">Cadastrar lá →</a></p>
-      <p class="dica">Os andamentos marcados para o cliente ver ficam aguardando até ele ser cadastrado lá.</p>`;
+    return cab() + `<p>Este cliente ainda não está cadastrado na Área do Cliente.</p>
+      <p><button type="button" class="btn btn-pq" data-acao="portal-criar" data-id="${esc(c.id)}">${P.criando[cpf] ? 'Cadastrando…' : 'Cadastrar na Área do Cliente'}</button></p>
+      <p class="dica">Envia para lá os dados desta ficha (nome, CPF, contato e endereço). Depois você dá o acesso ao cliente por lá: convite por WhatsApp ou senha provisória. Os andamentos marcados para o cliente ver ficam aguardando até ele ser cadastrado.</p>`;
   }
   if (f.erro) return cab() + `<p class="perigo">${esc(f.erro)}</p>`;
   const pend = f.pendencias || [], docs = f.documentos || [];
@@ -2278,6 +2279,40 @@ function conteudoPortal(c) {
       <span class="lanc-dir"><span class="li-sub">${d.enviado_por === 'cliente' ? 'Enviado pelo cliente' : 'Enviado pelo escritório'}<br>${esc(dataPortal(d.criado_em))} · ${tamanhoArq(d.tamanho)}</span></span>
       <button type="button" class="btn btn-sec btn-pq" data-acao="portal-baixar" data-id="${esc(d.id)}" data-nome="${esc(d.nome_original)}">Baixar</button>
     </div>`).join('')}</div>` : '<p class="vazio">Nenhum documento.</p>'}`;
+}
+/* Cria o cliente na Área do Cliente com os dados da ficha do app.
+   Lá, nome e CPF são obrigatórios; campos que não passarem na validação ficam em branco. */
+async function cadastrarNoPortal(id) {
+  const c = cliente(id);
+  if (!c) return;
+  const cpf = soDigitos(c.doc);
+  if (cpf.length !== 11 || P.criando[cpf]) return;
+  let tel = soDigitos(c.telefone);
+  if (tel.length >= 12 && tel.startsWith('55')) tel = tel.slice(2);
+  const corpo = {
+    nome: c.nome, cpf, rg: c.rg, nascimento: c.nascimento, estado_civil: c.estado_civil, profissao: c.profissao,
+    endereco: c.endereco, numero: c.numero, complemento: c.complemento, cep: c.cep, cidade: c.cidade, uf: c.uf,
+    ddd: tel.length >= 10 ? tel.slice(0, 2) : '', telefone: tel.length >= 10 ? tel.slice(2) : '', email: c.email,
+  };
+  const atualizarQuadro = () => { const el = document.getElementById('portal-cliente'); if (el && el.dataset.cpf === cpf) el.innerHTML = conteudoPortal(c); };
+  P.criando[cpf] = true; atualizarQuadro();
+  try {
+    const j = await pjson('/clientes', { method: 'POST', body: JSON.stringify(corpo) });
+    c.portal_id = j.cliente.id; c.portal_status = j.cliente.status; tocar(c); salvar();
+    const ign = (j.ignorados || []).map((k) => ROTULOS_CAMPOS[k === 'ddd' ? 'telefone' : k] || k).filter((v, i, a) => a.indexOf(v) === i);
+    mostrarAviso('Cadastrado na Área do Cliente', `
+      <p><strong>${esc(c.nome)}</strong> foi cadastrado(a) na Área do Cliente.</p>
+      ${ign.length ? `<p>Estes campos não foram aceitos lá e ficaram em branco: ${esc(ign.join(', '))}. O cliente pode completar ao criar o acesso.</p>` : ''}
+      <p>Falta só dar o acesso: <a href="${esc(portalUrl())}/escritorio/clientes/${esc(j.cliente.id)}" target="_blank" rel="noopener">abrir o cadastro lá</a> e escolher <em>convite por WhatsApp</em> ou <em>senha provisória</em>.</p>`);
+  } catch (e) {
+    if (e.message === 'cpf_ja_cadastrado') toast('Este CPF já estava cadastrado na Área do Cliente.');
+    else if (e.message === 'sem-conexao' || e.status === 404) mostrarAviso('Área do Cliente', '<p>Não consegui cadastrar automaticamente.</p><p>Se a Área do Cliente ainda não recebeu a atualização que permite o cadastro pelo app, publique-a no GitHub (Actions → <em>Publicar no Fly.io</em>) e tente de novo. Se já publicou, confira a internet.</p>');
+    else mostrarAviso('Área do Cliente', `<p>${esc(e.status === 400 ? e.message : msgPortal(e))}</p>`);
+  } finally {
+    P.criando[cpf] = false;
+    delete P.fichas[cpf];
+    atualizarQuadro();
+  }
 }
 async function carregarFichaPortal(c) {
   const cpf = soDigitos(c.doc);
@@ -3285,6 +3320,7 @@ document.addEventListener('click', (e) => {
       gravarConfig({ portal: null }); P.fichas = {}; P.erro = ''; salvar(); render();
       break;
     case 'portal-importar': importarDoPortal(); break;
+    case 'portal-criar': cadastrarNoPortal(id); break;
     case 'portal-recarregar': { const c = cliente(id); if (c) { delete P.fichas[soDigitos(c.doc)]; const el = document.getElementById('portal-cliente'); if (el) el.innerHTML = conteudoPortal(c); } break; }
     case 'portal-cadastro': {
       const c = cliente(id), f = c && P.fichas[soDigitos(c.doc)];
