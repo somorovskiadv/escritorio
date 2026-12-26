@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Microsoft_365__read_resource",
+      "mcp__Microsoft_365__sharepoint_search",
+      "mcp__Microsoft_365__sharepoint_folder_search",
+      "mcp__Microsoft_365__sharepoint_upload_file",
+      "mcp__Gmail__search_threads",
+      "mcp__Gmail__get_thread",
+      "mcp__Gmail_6cca42d5__search_threads",
+      "mcp__Gmail_6cca42d5__get_thread",
+      "Bash(node agentes/prazos.mjs *)",
+      "Bash(node /home/user/escritorio/agentes/prazos.mjs *)",
+      "Bash(git pull *)"
+    ],
+    "deny": [
+      "mcp__Microsoft_365__sharepoint_delete_item",
+      "mcp__Microsoft_365__sharepoint_move_item",
+      "mcp__Microsoft_365__sharepoint_rename_item",
+      "mcp__Microsoft_365__outlook_send_mail",
+      "mcp__Gmail__send_message",
+      "mcp__Gmail__trash_thread",
+      "mcp__Gmail__trash_message",
+      "mcp__Gmail_6cca42d5__send_message",
+      "mcp__Gmail_6cca42d5__trash_thread",
+      "mcp__Gmail_6cca42d5__trash_message"
+    ]
+  }
+}
