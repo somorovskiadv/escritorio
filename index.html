@@ -251,6 +251,7 @@ label.anexar { cursor: pointer; display: inline; margin: 0; font-weight: 400; }
 .linha-tempo > li p { margin: 4px 0; }
 .lt-cab { font-size: .88rem; color: var(--malva-escuro, #6e5664); font-weight: 600; }
 .lt-tipo { display: inline-block; background: #fff; border: 1px solid var(--malva); border-radius: 10px; padding: 0 8px; margin-left: 6px; font-weight: 500; }
+.lt-agenda { display: block; margin-top: 4px; }
 .aviso-interno { font-size: .85rem; color: #6e5664; margin: -4px 0 12px; }
 .anotacoes.de-andamento > li { background: #fff; border: 1px dashed var(--borda); border-left: 3px solid var(--malva); font-size: .92rem; padding: 8px 10px; }
 .anot-rodape { font-size: .8rem; color: var(--suave); }
@@ -1349,7 +1350,7 @@ function vCliente(id) {
   if (!c) return naoEncontrado('Cliente');
   const procs = processosDe(c.id);
   const idsProc = new Set(procs.map((p) => p.id));
-  const prazosCli = db.prazos.filter((p) => idsProc.has(p.processo_id) && p.status !== 'cumprido').sort(ordPrazo);
+  const prazosCli = db.prazos.filter((p) => (idsProc.has(p.processo_id) || p.cliente_id === c.id) && p.status !== 'cumprido').sort(ordPrazo);
   const tel = soDigitos(c.telefone);
   const endereco = [c.endereco, c.numero, c.complemento, c.bairro].filter(Boolean).join(', ') + (c.cidade ? ` – ${c.cidade}${c.uf ? '/' + c.uf : ''}` : '') + (c.cep ? ` · CEP ${c.cep}` : '');
   return `
@@ -1473,14 +1474,39 @@ function secaoLinhaTempo(c) {
     return `<li><span class="lt-cab">${fmtData(n.data || (n.criado_em || '').slice(0, 10))}${n.tipo ? `<span class="lt-tipo">${esc(n.tipo)}</span>` : ''}</span>
       <p class="texto-longo">${esc(n.texto)}</p>
       <span class="anot-rodape">${quem(n)}${n.criado_em ? ' · registrada em ' + new Date(n.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}${n.editado_em ? ` · editada${n.editado_por ? ' por ' + esc(nomeUsuario(n.editado_por) || '') : ''} em ${new Date(n.editado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+        · <button type="button" class="btn-link" data-acao="anotacao-agenda" data-id="${esc(n.id)}">📅 incluir na agenda</button>
         · <button type="button" class="btn-link" data-acao="editar-anotacao" data-id="${esc(n.id)}">editar</button>
-        · <button type="button" class="btn-link perigo" data-acao="excluir-anotacao" data-id="${esc(n.id)}">excluir</button></span></li>`;
+        · <button type="button" class="btn-link perigo" data-acao="excluir-anotacao" data-id="${esc(n.id)}">excluir</button></span>${naAgenda(n)}</li>`;
   };
   return `<section class="cartao">
     <div class="cab-cartao"><h2>Linha do tempo (uso interno)</h2><button type="button" class="btn btn-pq" data-acao="nova-anotacao-cliente" data-cliente="${esc(c.id)}">+ Anotação</button></div>
     <p class="aviso-interno">🔒 Uso interno do escritório: não é enviado ao cliente.</p>
     ${itens.length ? `<ul class="linha-tempo">${itens.map(li).join('')}</ul>` : '<p class="vazio">Nenhuma anotação ainda.</p>'}
   </section>`;
+}
+/* Compromissos da agenda criados a partir de uma anotação do cliente. */
+function naAgenda(n) {
+  const zs = db.prazos.filter((z) => z.anotacao_id === n.id).sort(ordPrazo);
+  if (!zs.length) return '';
+  return `<span class="anot-rodape lt-agenda">📅 Na agenda: ${zs.map((z) => `<button type="button" class="btn-link" data-acao="editar-prazo" data-id="${esc(z.id)}">${fmtData(z.data)}${z.hora ? ' ' + esc(z.hora) : ''}${z.status === 'cumprido' ? ' (cumprido)' : ''}</button>`).join(', ')}</span>`;
+}
+function anotacaoParaAgenda(id) {
+  const n = db.anotacoes.find((x) => x.id === id);
+  const c = n && cliente(n.cliente_id);
+  if (!n || !c) return;
+  const resumo = n.texto.replace(/\s+/g, ' ').trim();
+  abrirForm({
+    titulo: 'Incluir anotação na agenda',
+    secoes: [{ campos: [{ n: 'x', t: 'nota', r: `Anotação de ${fmtData(n.data)} sobre ${c.nome}. Escolha a data; o texto completo vai nas observações.` }] }, ...camposPrazo()],
+    valores: { titulo: (c.nome + ': ' + resumo).slice(0, 150), tipo: n.tipo === 'Reunião' ? 'Reunião com cliente' : 'Administrativo', data: '', responsavel: usuarioAtual, partes: c.nome, observacoes: n.texto, status: 'pendente', no_google: true },
+    aoSalvar: (d) => {
+      if (!d.data) { alert('Escolha a data.'); return false; }
+      if (agendaEscritorio()) d.fora_google = d.no_google !== '1';
+      delete d.no_google; delete d.x;
+      db.prazos.push(tocar({ id: uid(), criado_em: agoraISO(), criado_por: usuarioAtual, ...d, cliente_id: c.id, anotacao_id: n.id }));
+      toast(`Incluído na agenda em ${fmtData(d.data)}.`);
+    },
+  });
 }
 function formAnotacaoCliente(id, clienteId) {
   const n = id ? db.anotacoes.find((x) => x.id === id) : null;
@@ -3395,6 +3421,7 @@ document.addEventListener('click', (e) => {
     case 'escolha': { const o = escolhaAtual[Number(b.dataset.i)]; escolhaAtual = []; fecharModal(); if (o) o.fn(); break; }
     case 'nova-anotacao': formAnotacao(null, b.dataset.processo, b.dataset.andamento || ''); break;
     case 'nova-anotacao-cliente': formAnotacaoCliente(null, b.dataset.cliente); break;
+    case 'anotacao-agenda': anotacaoParaAgenda(id); break;
     case 'editar-andamento': formAndamento(b.dataset.proc, id); break;
     case 'abrir-anexo': abrirAnexo(b.dataset.proc, b.dataset.and, id); break;
     case 'anexo-cliente': {
