@@ -2354,7 +2354,7 @@ function conteudoPortal(c) {
     const [rot, cls] = SIT_PENDENCIA[x.status] || [x.status, 'pendente'];
     return `<li><strong>${esc(x.titulo)}</strong> <span class="selo selo-${cls}">${esc(rot)}</span>${x.processo_numero ? ` <span class="li-sub">· ${esc(x.processo_numero)}</span>` : ''}
       <span class="li-sub">Pedida em ${esc(dataPortal(x.criado_em))}${x.status === 'recusada' && x.motivo_recusa ? ' · motivo da devolução: ' + esc(x.motivo_recusa) : ''}${['aberta', 'recusada', 'enviada'].includes(x.status) ? ` · <button type="button" class="btn-link perigo" data-acao="portal-cancelar-pend" data-id="${esc(c.id)}" data-pend="${esc(x.id)}" data-titulo="${esc(x.titulo)}">cancelar solicitação</button>` : ''}</span>
-      ${x.descricao ? `<span class="li-sub texto-longo">Instruções: ${esc(x.descricao)}</span>` : ''}${statusAvisoPend(x)}</li>`;
+      ${x.descricao ? `<span class="li-sub texto-longo">Instruções: ${esc(x.descricao)}</span>` : ''}${ROT_EMAIL_PEND[x.email_aviso] && ['aberta', 'recusada'].includes(x.status) ? `<span class="li-sub">${ROT_EMAIL_PEND[x.email_aviso]}</span>` : ''}${statusAvisoPend(x)}</li>`;
   };
   const cli = f.cliente || {};
   return cab(`<a class="btn-link" href="${esc(portalUrl())}/escritorio/clientes/${esc(cli.id)}" target="_blank" rel="noopener">abrir lá</a>`) + `
@@ -2432,9 +2432,12 @@ async function enviarSolicitacao(c, cpf, corpo) {
   const atualizar = () => { delete P.fichas[cpf]; const el = document.getElementById('portal-cliente'); if (el && el.dataset.cpf === cpf) el.innerHTML = conteudoPortal(c); };
   try {
     const j = await pjson('/clientes/' + cpf + '/pendencias', { method: 'POST', body: JSON.stringify(corpo) });
-    db.pedidos_docs.push(tocar({ id: uid(), cliente_id: c.id, pendencia_id: j.pendencia && j.pendencia.id, titulo: corpo.titulo, processo_numero: corpo.processo_numero || '', por: usuarioAtual, criado_em: agoraISO(), avisado_em: '', avisado_por: '', cancelado_em: '' }));
+    db.pedidos_docs.push(tocar({ id: uid(), cliente_id: c.id, pendencia_id: j.pendencia && j.pendencia.id, titulo: corpo.titulo, processo_numero: corpo.processo_numero || '', email: j.email || '', por: usuarioAtual, criado_em: agoraISO(), avisado_em: '', avisado_por: '', cancelado_em: '' }));
     salvar();
-    toast(`Solicitação enviada à Área do Cliente: ${corpo.titulo}.`);
+    toast(j.email === 'enviado' ? `Solicitação enviada e o cliente foi avisado por e-mail: ${corpo.titulo}.`
+      : j.email === 'sem_email' ? `Solicitação enviada: ${corpo.titulo}. O cliente não tem e-mail na Área do Cliente.`
+      : j.email === 'falhou' ? `Solicitação enviada: ${corpo.titulo}, mas o e-mail de aviso falhou.`
+      : `Solicitação enviada à Área do Cliente: ${corpo.titulo}.`);
     if (corpo.processo_numero && !j.processo_vinculado) mostrarAviso('Área do Cliente', `<p>A solicitação foi enviada, mas o processo ${esc(corpo.processo_numero)} não está cadastrado lá para este cliente, então ela ficou sem processo vinculado.</p>`);
   } catch (e) {
     if (e.status === 404 && e.message !== 'cliente_nao_encontrado') mostrarAviso('Área do Cliente', '<p>Não consegui enviar a solicitação.</p><p>A Área do Cliente ainda não recebeu a atualização que permite pedir documentos pelo app. Publique-a no GitHub (Actions → <em>Publicar no Fly.io</em>) e tente de novo.</p>');
@@ -2443,6 +2446,7 @@ async function enviarSolicitacao(c, cpf, corpo) {
   } finally { atualizar(); }
 }
 /* Pedidos de documento feitos pelo app: alerta no Painel até alguém marcar que o cliente foi avisado. */
+const ROT_EMAIL_PEND = { enviado: '✉ avisado por e-mail', sem_email: 'sem e-mail no cadastro', falhou: '⚠ e-mail de aviso falhou' };
 const pedidosParaAvisar = () => db.pedidos_docs.filter((x) => !x.avisado_em && !x.cancelado_em && cliente(x.cliente_id))
   .sort((a, b) => (a.criado_em || '').localeCompare(b.criado_em || ''));
 function statusAvisoPend(x) {
@@ -2469,7 +2473,7 @@ function cartaoPedidosDocs() {
       const c = cliente(cid), tel = soDigitos(c.telefone);
       return `<div class="lanc">
         <span class="lanc-corpo"><span class="li-titulo"><a href="#/clientes/${esc(c.id)}">${esc(c.nome)}</a></span>
-        ${itens.map((x) => `<span class="li-sub">• <strong>${esc(x.titulo)}</strong>${x.processo_numero ? ' · ' + esc(x.processo_numero) : ''} · pedido por ${esc(nomeUsuario(x.por) || '')} em ${new Date(x.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>`).join('')}</span>
+        ${itens.map((x) => `<span class="li-sub">• <strong>${esc(x.titulo)}</strong>${x.processo_numero ? ' · ' + esc(x.processo_numero) : ''} · pedido por ${esc(nomeUsuario(x.por) || '')} em ${new Date(x.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${ROT_EMAIL_PEND[x.email] ? ' · <strong>' + ROT_EMAIL_PEND[x.email] + '</strong>' : ''}</span>`).join('')}</span>
         <span class="acoes">
           ${tel.length >= 10 ? `<a class="btn btn-whats btn-pq" target="_blank" rel="noopener" href="https://wa.me/55${tel}?text=${encodeURIComponent(msgPedidoDoc(c, itens))}">Avisar pelo WhatsApp</a>` : '<span class="li-sub">sem telefone</span>'}
           <button type="button" class="btn btn-sec btn-pq" data-acao="pedido-avisado" data-id="${esc(itens.map((x) => x.id).join(','))}">Já avisei</button>
