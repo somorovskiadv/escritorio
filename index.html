@@ -244,11 +244,11 @@ label.anexar { cursor: pointer; display: inline; margin: 0; font-weight: 400; }
 .anotacoes > li { background: var(--malva-claro); border-left: 3px solid var(--malva); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
 .anotacoes > li p { margin: 0 0 4px; }
 .anotacoes.de-andamento { margin: 4px 0 6px; }
-.linha-tempo { list-style: none; padding: 0 0 0 14px; margin: 0; border-left: 2px solid var(--malva); }
-.linha-tempo > li { position: relative; background: var(--malva-claro); border-radius: 6px; padding: 10px 12px; margin: 0 0 10px; }
-.linha-tempo > li::before { content: ''; position: absolute; left: -21px; top: 14px; width: 10px; height: 10px; border-radius: 50%; background: var(--malva-escuro, #6e5664); border: 2px solid #fff; }
-.linha-tempo > li.de-processo { background: #fff; border: 1px dashed var(--borda); }
-.linha-tempo > li p { margin: 4px 0; }
+.lt-cliente { list-style: none; padding: 0 0 0 14px; margin: 0; border-left: 2px solid var(--malva); }
+.lt-cliente > li { position: relative; background: var(--malva-claro); border-radius: 6px; padding: 10px 12px; margin: 0 0 10px; }
+.lt-cliente > li::before { content: ''; position: absolute; left: -21px; top: 14px; width: 10px; height: 10px; border-radius: 50%; background: var(--malva-escuro, #6e5664); border: 2px solid #fff; }
+.lt-cliente > li.de-processo { background: #fff; border: 1px dashed var(--borda); }
+.lt-cliente > li p { margin: 4px 0; }
 .lt-cab { font-size: .88rem; color: var(--malva-escuro, #6e5664); font-weight: 600; }
 .lt-tipo { display: inline-block; background: #fff; border: 1px solid var(--malva); border-radius: 10px; padding: 0 8px; margin-left: 6px; font-weight: 500; }
 .lt-agenda { display: block; margin-top: 4px; }
@@ -394,6 +394,8 @@ label.anexar { cursor: pointer; display: inline; margin: 0; font-weight: 400; }
 .selo-atrasado { background: var(--erro-fundo); color: var(--erro); }
 .alerta { display: block; padding: 12px 16px; border-radius: 8px; font-weight: 600; text-decoration: none; margin-bottom: 12px; }
 .alerta.erro { background: var(--erro-fundo); color: var(--erro); }
+.cartao-alerta { border-left: 4px solid var(--atencao); margin-bottom: 16px; }
+.cartao-alerta .lanc .acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .alerta.atencao { background: var(--atencao-fundo); color: var(--atencao); }
 .duas.iguais { grid-template-columns: 1fr 1fr; }
 .tabela-rolagem { overflow-x: auto; }
@@ -602,8 +604,8 @@ let ultimaMod = 0;         // data de modificação do arquivo na última leitur
 let statusSync = '';
 let erroSync = '';
 
-const COLECOES = ['clientes', 'processos', 'prazos', 'lancamentos', 'recorrencias', 'horas', 'anotacoes', 'documentos', 'decisoes_agentes'];
-function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], lancamentos: [], recorrencias: [], horas: [], anotacoes: [], documentos: [], decisoes_agentes: [], excluidos: {}, config: {} }; }
+const COLECOES = ['clientes', 'processos', 'prazos', 'lancamentos', 'recorrencias', 'horas', 'anotacoes', 'documentos', 'decisoes_agentes', 'pedidos_docs'];
+function vazio() { return { versao: 1, clientes: [], processos: [], prazos: [], lancamentos: [], recorrencias: [], horas: [], anotacoes: [], documentos: [], decisoes_agentes: [], pedidos_docs: [], excluidos: {}, config: {} }; }
 let db = vazio();
 const agoraISO = () => new Date().toISOString();
 function tocar(r) { r.alterado_em = agoraISO(); return r; }
@@ -645,11 +647,11 @@ function mesclar(a, b) {
   const config = ((a.config && a.config.alterado_em) || '') > ((b.config && b.config.alterado_em) || '') ? a.config : (b.config || a.config);
   return {
     versao: 1, criado_em: a.criado_em || b.criado_em, config: config || {},
-    clientes: col('clientes'), processos, prazos: col('prazos'), lancamentos: col('lancamentos'), recorrencias: col('recorrencias'), horas: col('horas'), anotacoes: col('anotacoes'), documentos: col('documentos'), decisoes_agentes: col('decisoes_agentes'), excluidos: exc,
+    clientes: col('clientes'), processos, prazos: col('prazos'), lancamentos: col('lancamentos'), recorrencias: col('recorrencias'), horas: col('horas'), anotacoes: col('anotacoes'), documentos: col('documentos'), decisoes_agentes: col('decisoes_agentes'), pedidos_docs: col('pedidos_docs'), excluidos: exc,
     atualizado_em: [a.atualizado_em || '', b.atualizado_em || ''].sort().pop(),
   };
 }
-const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.lancamentos, d.recorrencias, d.horas, d.anotacoes, d.documentos, d.decisoes_agentes, d.config]);
+const assinatura = (d) => JSON.stringify([d.clientes, d.processos, d.prazos, d.lancamentos, d.recorrencias, d.horas, d.anotacoes, d.documentos, d.decisoes_agentes, d.pedidos_docs, d.config]);
 
 /* Guarda a pasta escolhida no navegador, para não precisar escolher de novo. */
 function guardaPasta(op, valor) {
@@ -1191,6 +1193,7 @@ function vPainel() {
   <h1>${saud}, ${esc(u)}</h1>
   <p class="sub">${esc(fmtDataLonga(new Date()))}</p>
   ${avisoAgentesPainel()}
+  ${cartaoPedidosDocs()}
   <div class="tiles">
     <a class="tile ${nAtras ? 'erro' : ''}" href="#/prazos"><span class="num">${nAtras}</span><span class="rot">prazo${nAtras === 1 ? '' : 's'} atrasado${nAtras === 1 ? '' : 's'}</span></a>
     <a class="tile ${nHoje ? 'atencao' : ''}" href="#/prazos"><span class="num">${nHoje}</span><span class="rot">para hoje</span></a>
@@ -1481,7 +1484,7 @@ function secaoLinhaTempo(c) {
   return `<section class="cartao">
     <div class="cab-cartao"><h2>Linha do tempo (uso interno)</h2><button type="button" class="btn btn-pq" data-acao="nova-anotacao-cliente" data-cliente="${esc(c.id)}">+ Anotação</button></div>
     <p class="aviso-interno">🔒 Uso interno do escritório: não é enviado ao cliente.</p>
-    ${itens.length ? `<ul class="linha-tempo">${itens.map(li).join('')}</ul>` : '<p class="vazio">Nenhuma anotação ainda.</p>'}
+    ${itens.length ? `<ul class="lt-cliente">${itens.map(li).join('')}</ul>` : '<p class="vazio">Nenhuma anotação ainda.</p>'}
   </section>`;
 }
 /* Compromissos da agenda criados a partir de uma anotação do cliente. */
@@ -2351,7 +2354,7 @@ function conteudoPortal(c) {
     const [rot, cls] = SIT_PENDENCIA[x.status] || [x.status, 'pendente'];
     return `<li><strong>${esc(x.titulo)}</strong> <span class="selo selo-${cls}">${esc(rot)}</span>${x.processo_numero ? ` <span class="li-sub">· ${esc(x.processo_numero)}</span>` : ''}
       <span class="li-sub">Pedida em ${esc(dataPortal(x.criado_em))}${x.status === 'recusada' && x.motivo_recusa ? ' · motivo da devolução: ' + esc(x.motivo_recusa) : ''}${['aberta', 'recusada', 'enviada'].includes(x.status) ? ` · <button type="button" class="btn-link perigo" data-acao="portal-cancelar-pend" data-id="${esc(c.id)}" data-pend="${esc(x.id)}" data-titulo="${esc(x.titulo)}">cancelar solicitação</button>` : ''}</span>
-      ${x.descricao ? `<span class="li-sub texto-longo">Instruções: ${esc(x.descricao)}</span>` : ''}</li>`;
+      ${x.descricao ? `<span class="li-sub texto-longo">Instruções: ${esc(x.descricao)}</span>` : ''}${statusAvisoPend(x)}</li>`;
   };
   const cli = f.cliente || {};
   return cab(`<a class="btn-link" href="${esc(portalUrl())}/escritorio/clientes/${esc(cli.id)}" target="_blank" rel="noopener">abrir lá</a>`) + `
@@ -2429,6 +2432,8 @@ async function enviarSolicitacao(c, cpf, corpo) {
   const atualizar = () => { delete P.fichas[cpf]; const el = document.getElementById('portal-cliente'); if (el && el.dataset.cpf === cpf) el.innerHTML = conteudoPortal(c); };
   try {
     const j = await pjson('/clientes/' + cpf + '/pendencias', { method: 'POST', body: JSON.stringify(corpo) });
+    db.pedidos_docs.push(tocar({ id: uid(), cliente_id: c.id, pendencia_id: j.pendencia && j.pendencia.id, titulo: corpo.titulo, processo_numero: corpo.processo_numero || '', por: usuarioAtual, criado_em: agoraISO(), avisado_em: '', avisado_por: '', cancelado_em: '' }));
+    salvar();
     toast(`Solicitação enviada à Área do Cliente: ${corpo.titulo}.`);
     if (corpo.processo_numero && !j.processo_vinculado) mostrarAviso('Área do Cliente', `<p>A solicitação foi enviada, mas o processo ${esc(corpo.processo_numero)} não está cadastrado lá para este cliente, então ela ficou sem processo vinculado.</p>`);
   } catch (e) {
@@ -2437,11 +2442,61 @@ async function enviarSolicitacao(c, cpf, corpo) {
     else mostrarAviso('Área do Cliente', `<p>${esc(e.status === 400 ? e.message : msgPortal(e))}</p>`);
   } finally { atualizar(); }
 }
+/* Pedidos de documento feitos pelo app: alerta no Painel até alguém marcar que o cliente foi avisado. */
+const pedidosParaAvisar = () => db.pedidos_docs.filter((x) => !x.avisado_em && !x.cancelado_em && cliente(x.cliente_id))
+  .sort((a, b) => (a.criado_em || '').localeCompare(b.criado_em || ''));
+function statusAvisoPend(x) {
+  const p = db.pedidos_docs.find((y) => String(y.pendencia_id) === String(x.id));
+  if (!p || !['aberta', 'recusada'].includes(x.status)) return '';
+  return p.avisado_em
+    ? `<span class="li-sub">✓ Cliente avisado por ${esc(nomeUsuario(p.avisado_por) || '')} em ${fmtData(p.avisado_em.slice(0, 10))}</span>`
+    : `<span class="li-sub"><strong>⚠ Cliente ainda não avisado</strong> · <button type="button" class="btn-link" data-acao="pedido-avisado" data-id="${esc(p.id)}">marcar como avisado</button></span>`;
+}
+function msgPedidoDoc(c, itens) {
+  const nome = (c.nome || '').split(' ')[0];
+  const docs = itens.map((x) => '• ' + x.titulo).join('\n');
+  return `Olá, ${nome}! Aqui é do escritório Somorovski Advocacia. Precisamos ${itens.length > 1 ? 'dos seguintes documentos' : 'do seguinte documento'}:\n${docs}\n\nVocê pode enviar pela Área do Cliente: ${portalUrl()}\nQualquer dúvida, estamos à disposição.`;
+}
+function cartaoPedidosDocs() {
+  const lista = pedidosParaAvisar();
+  if (!lista.length) return '';
+  const porCliente = new Map();
+  for (const x of lista) { if (!porCliente.has(x.cliente_id)) porCliente.set(x.cliente_id, []); porCliente.get(x.cliente_id).push(x); }
+  return `<section class="cartao cartao-alerta">
+    <h2>📄 Documentos pedidos: avisar o cliente <span class="contagem">${lista.length}</span></h2>
+    <p class="dica">Pedidos feitos pelo app à Área do Cliente. Avise o cliente e marque como avisado.</p>
+    <div class="lista-cartao">${[...porCliente.entries()].map(([cid, itens]) => {
+      const c = cliente(cid), tel = soDigitos(c.telefone);
+      return `<div class="lanc">
+        <span class="lanc-corpo"><span class="li-titulo"><a href="#/clientes/${esc(c.id)}">${esc(c.nome)}</a></span>
+        ${itens.map((x) => `<span class="li-sub">• <strong>${esc(x.titulo)}</strong>${x.processo_numero ? ' · ' + esc(x.processo_numero) : ''} · pedido por ${esc(nomeUsuario(x.por) || '')} em ${new Date(x.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>`).join('')}</span>
+        <span class="acoes">
+          ${tel.length >= 10 ? `<a class="btn btn-whats btn-pq" target="_blank" rel="noopener" href="https://wa.me/55${tel}?text=${encodeURIComponent(msgPedidoDoc(c, itens))}">Avisar pelo WhatsApp</a>` : '<span class="li-sub">sem telefone</span>'}
+          <button type="button" class="btn btn-sec btn-pq" data-acao="pedido-avisado" data-id="${esc(itens.map((x) => x.id).join(','))}">Já avisei</button>
+        </span>
+      </div>`;
+    }).join('')}</div>
+  </section>`;
+}
+function marcarPedidoAvisado(ids) {
+  const itens = ids.split(',').map((id) => db.pedidos_docs.find((x) => x.id === id)).filter((x) => x && !x.avisado_em);
+  if (!itens.length) return;
+  const agora = agoraISO();
+  itens.forEach((x) => tocar(Object.assign(x, { avisado_em: agora, avisado_por: usuarioAtual })));
+  const c = cliente(itens[0].cliente_id);
+  if (c) db.anotacoes.push(tocar({ id: uid(), cliente_id: c.id, processo_id: '', andamento_id: '', data: hoje(), tipo: 'Observação',
+    texto: `Cliente avisado sobre ${itens.length > 1 ? 'os documentos pedidos' : 'o documento pedido'} na Área do Cliente: ${itens.map((x) => x.titulo).join('; ')}.`, por: usuarioAtual, criado_em: agora }));
+  salvar(); render(); toast('Marcado como avisado.');
+}
 async function cancelarSolicitacao(id, pendId, titulo) {
   const c = cliente(id);
   if (!c || !confirm(`Cancelar a solicitação “${titulo}”? O cliente deixa de vê-la na Área do Cliente.`)) return;
   const cpf = soDigitos(c.doc);
-  try { await pjson('/pendencias/' + encodeURIComponent(pendId) + '/cancelar', { method: 'POST' }); toast('Solicitação cancelada.'); }
+  try {
+    await pjson('/pendencias/' + encodeURIComponent(pendId) + '/cancelar', { method: 'POST' });
+    db.pedidos_docs.filter((x) => String(x.pendencia_id) === String(pendId) && !x.cancelado_em).forEach((x) => tocar(Object.assign(x, { cancelado_em: agoraISO() })));
+    salvar(); toast('Solicitação cancelada.');
+  }
   catch (e) {
     if (e.status === 404 && e.message !== 'pendencia_nao_encontrada') mostrarAviso('Área do Cliente', '<p>A Área do Cliente ainda não recebeu a atualização que permite cancelar pelo app. Publique-a (Actions → <em>Publicar no Fly.io</em>) ou cancele por lá.</p>');
     else mostrarAviso('Área do Cliente', `<p>${esc(e.status === 409 ? e.message : msgPortal(e))}</p>`);
@@ -3467,6 +3522,7 @@ document.addEventListener('click', (e) => {
     }
     case 'portal-baixar': baixarDocPortal(id, b.dataset.nome); break;
     case 'portal-solicitar': formSolicitarDoc(id); break;
+    case 'pedido-avisado': marcarPedidoAvisado(id); break;
     case 'portal-cancelar-pend': cancelarSolicitacao(id, b.dataset.pend, b.dataset.titulo); break;
     default: if (typeof acaoDocumentos === 'function' && acaoDocumentos(acao, b, id)) break; if (typeof acaoImportacao === 'function' && acaoImportacao(acao, b, id)) break; if (typeof acaoAgentes === 'function') acaoAgentes(acao, b, id); break;
     case 'editar-anotacao': { const n = db.anotacoes.find((x) => x.id === id); if (n && n.cliente_id && !n.processo_id) formAnotacaoCliente(id); else formAnotacao(id); break; }
