@@ -2324,13 +2324,14 @@ function conteudoPortal(c) {
   const itemPend = (x) => {
     const [rot, cls] = SIT_PENDENCIA[x.status] || [x.status, 'pendente'];
     return `<li><strong>${esc(x.titulo)}</strong> <span class="selo selo-${cls}">${esc(rot)}</span>${x.processo_numero ? ` <span class="li-sub">· ${esc(x.processo_numero)}</span>` : ''}
-      <span class="li-sub">Pedida em ${esc(dataPortal(x.criado_em))}${x.status === 'recusada' && x.motivo_recusa ? ' · motivo da devolução: ' + esc(x.motivo_recusa) : ''}</span></li>`;
+      <span class="li-sub">Pedida em ${esc(dataPortal(x.criado_em))}${x.status === 'recusada' && x.motivo_recusa ? ' · motivo da devolução: ' + esc(x.motivo_recusa) : ''}${['aberta', 'recusada', 'enviada'].includes(x.status) ? ` · <button type="button" class="btn-link perigo" data-acao="portal-cancelar-pend" data-id="${esc(c.id)}" data-pend="${esc(x.id)}" data-titulo="${esc(x.titulo)}">cancelar solicitação</button>` : ''}</span>
+      ${x.descricao ? `<span class="li-sub texto-longo">Instruções: ${esc(x.descricao)}</span>` : ''}</li>`;
   };
   const cli = f.cliente || {};
   return cab(`<a class="btn-link" href="${esc(portalUrl())}/escritorio/clientes/${esc(cli.id)}" target="_blank" rel="noopener">abrir lá</a>`) + `
     <p class="li-sub">${esc(SIT_ACESSO[cli.status] || cli.status || '')}${cli.atualizado_em ? ' · cadastro atualizado pelo cliente em ' + esc(dataPortal(cli.atualizado_em)) : ''}
       · <button type="button" class="btn-link" data-acao="portal-cadastro" data-id="${esc(c.id)}">trazer dados cadastrais</button></p>
-    <h3 class="sub-h">Pendências ${abertas.length ? `<span class="contagem">${abertas.length}</span>` : ''}</h3>
+    <div class="cab-cartao"><h3 class="sub-h">Pendências ${abertas.length ? `<span class="contagem">${abertas.length}</span>` : ''}</h3><button type="button" class="btn btn-pq" data-acao="portal-solicitar" data-id="${esc(c.id)}">+ Solicitar documento</button></div>
     ${abertas.length ? `<ul class="lista-portal">${abertas.map(itemPend).join('')}</ul>` : '<p class="vazio">Nenhuma pendência em aberto.</p>'}
     ${fechadas.length ? `<details><summary class="dica" style="cursor:pointer">Concluídas ou canceladas (${fechadas.length})</summary><ul class="lista-portal">${fechadas.map(itemPend).join('')}</ul></details>` : ''}
     <h3 class="sub-h">Documentos (${docs.length})</h3>
@@ -2374,6 +2375,51 @@ async function cadastrarNoPortal(id) {
     delete P.fichas[cpf];
     atualizarQuadro();
   }
+}
+/* Solicita um documento ao cliente: cria a pendência na Área do Cliente, onde ele envia o arquivo. */
+const LIMITE_INSTRUCOES_PEND = 10000;
+function formSolicitarDoc(id) {
+  const c = cliente(id);
+  if (!c) return;
+  const cpf = soDigitos(c.doc);
+  const procs = processosDe(c.id).filter((p) => p.numero);
+  abrirForm({
+    titulo: 'Solicitar documento',
+    valores: {},
+    secoes: [{ campos: [
+      { n: 'x', t: 'nota', r: `O pedido vai para a Área do Cliente de ${c.nome}, que envia o arquivo por lá. Avise o cliente pelo WhatsApp ou e-mail, se quiser.` },
+      { n: 'titulo', r: 'Documento solicitado', req: true, largo: true, attrs: 'maxlength="120" placeholder="Ex.: RG (frente e verso)"' },
+      ...(procs.length ? [{ n: 'processo_numero', r: 'Processo', dica: '(opcional)', t: 'select', vazio: 'Nenhum', op: procs.map((p) => [p.numero, p.numero + (p.parte_contraria ? ' × ' + p.parte_contraria : '')]) }] : []),
+      { n: 'descricao', r: 'Instruções para o cliente', dica: '(opcional)', t: 'textarea', largo: true, rows: 5, max: LIMITE_INSTRUCOES_PEND },
+    ] }],
+    aoSalvar: (d) => {
+      const titulo = (d.titulo || '').trim();
+      if (!titulo) { alert('Informe qual documento está sendo solicitado.'); return false; }
+      enviarSolicitacao(c, cpf, { titulo: titulo.slice(0, 120), descricao: (d.descricao || '').trim().slice(0, LIMITE_INSTRUCOES_PEND), processo_numero: d.processo_numero || '' });
+    },
+  });
+}
+async function enviarSolicitacao(c, cpf, corpo) {
+  const atualizar = () => { delete P.fichas[cpf]; const el = document.getElementById('portal-cliente'); if (el && el.dataset.cpf === cpf) el.innerHTML = conteudoPortal(c); };
+  try {
+    const j = await pjson('/clientes/' + cpf + '/pendencias', { method: 'POST', body: JSON.stringify(corpo) });
+    toast(`Solicitação enviada à Área do Cliente: ${corpo.titulo}.`);
+    if (corpo.processo_numero && !j.processo_vinculado) mostrarAviso('Área do Cliente', `<p>A solicitação foi enviada, mas o processo ${esc(corpo.processo_numero)} não está cadastrado lá para este cliente, então ela ficou sem processo vinculado.</p>`);
+  } catch (e) {
+    if (e.status === 404 && e.message !== 'cliente_nao_encontrado') mostrarAviso('Área do Cliente', '<p>Não consegui enviar a solicitação.</p><p>A Área do Cliente ainda não recebeu a atualização que permite pedir documentos pelo app. Publique-a no GitHub (Actions → <em>Publicar no Fly.io</em>) e tente de novo.</p>');
+    else if (e.message === 'cliente_nao_encontrado') mostrarAviso('Área do Cliente', '<p>Este cliente ainda não está cadastrado na Área do Cliente.</p>');
+    else mostrarAviso('Área do Cliente', `<p>${esc(e.status === 400 ? e.message : msgPortal(e))}</p>`);
+  } finally { atualizar(); }
+}
+async function cancelarSolicitacao(id, pendId, titulo) {
+  const c = cliente(id);
+  if (!c || !confirm(`Cancelar a solicitação “${titulo}”? O cliente deixa de vê-la na Área do Cliente.`)) return;
+  const cpf = soDigitos(c.doc);
+  try { await pjson('/pendencias/' + encodeURIComponent(pendId) + '/cancelar', { method: 'POST' }); toast('Solicitação cancelada.'); }
+  catch (e) {
+    if (e.status === 404 && e.message !== 'pendencia_nao_encontrada') mostrarAviso('Área do Cliente', '<p>A Área do Cliente ainda não recebeu a atualização que permite cancelar pelo app. Publique-a (Actions → <em>Publicar no Fly.io</em>) ou cancele por lá.</p>');
+    else mostrarAviso('Área do Cliente', `<p>${esc(e.status === 409 ? e.message : msgPortal(e))}</p>`);
+  } finally { delete P.fichas[cpf]; const el = document.getElementById('portal-cliente'); if (el && el.dataset.cpf === cpf) el.innerHTML = conteudoPortal(c); }
 }
 async function carregarFichaPortal(c) {
   const cpf = soDigitos(c.doc);
@@ -3393,6 +3439,8 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'portal-baixar': baixarDocPortal(id, b.dataset.nome); break;
+    case 'portal-solicitar': formSolicitarDoc(id); break;
+    case 'portal-cancelar-pend': cancelarSolicitacao(id, b.dataset.pend, b.dataset.titulo); break;
     default: if (typeof acaoDocumentos === 'function' && acaoDocumentos(acao, b, id)) break; if (typeof acaoImportacao === 'function' && acaoImportacao(acao, b, id)) break; if (typeof acaoAgentes === 'function') acaoAgentes(acao, b, id); break;
     case 'editar-anotacao': { const n = db.anotacoes.find((x) => x.id === id); if (n && n.cliente_id && !n.processo_id) formAnotacaoCliente(id); else formAnotacao(id); break; }
     case 'excluir-anotacao':
