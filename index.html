@@ -244,6 +244,14 @@ label.anexar { cursor: pointer; display: inline; margin: 0; font-weight: 400; }
 .anotacoes > li { background: var(--malva-claro); border-left: 3px solid var(--malva); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
 .anotacoes > li p { margin: 0 0 4px; }
 .anotacoes.de-andamento { margin: 4px 0 6px; }
+.linha-tempo { list-style: none; padding: 0 0 0 14px; margin: 0; border-left: 2px solid var(--malva); }
+.linha-tempo > li { position: relative; background: var(--malva-claro); border-radius: 6px; padding: 10px 12px; margin: 0 0 10px; }
+.linha-tempo > li::before { content: ''; position: absolute; left: -21px; top: 14px; width: 10px; height: 10px; border-radius: 50%; background: var(--malva-escuro, #6e5664); border: 2px solid #fff; }
+.linha-tempo > li.de-processo { background: #fff; border: 1px dashed var(--borda); }
+.linha-tempo > li p { margin: 4px 0; }
+.lt-cab { font-size: .88rem; color: var(--malva-escuro, #6e5664); font-weight: 600; }
+.lt-tipo { display: inline-block; background: #fff; border: 1px solid var(--malva); border-radius: 10px; padding: 0 8px; margin-left: 6px; font-weight: 500; }
+.aviso-interno { font-size: .85rem; color: #6e5664; margin: -4px 0 12px; }
 .anotacoes.de-andamento > li { background: #fff; border: 1px dashed var(--borda); border-left: 3px solid var(--malva); font-size: .92rem; padding: 8px 10px; }
 .anot-rodape { font-size: .8rem; color: var(--suave); }
 .anot-rodape .btn-link { font-size: .8rem; padding: 0; }
@@ -1359,6 +1367,7 @@ function vCliente(id) {
     ['Profissão', c.profissao], ['Telefone', fmtTel(c.telefone)], ['E-mail', c.email], ['Endereço', endereco.replace(/^ – /, '')],
   ])}
   ${c.observacoes ? `<section class="cartao"><h2>Observações</h2><p class="texto-longo">${esc(c.observacoes)}</p></section>` : ''}
+  ${secaoLinhaTempo(c)}
   ${secaoPortalCliente(c)}
   ${secaoDocsCliente(c)}
   ${finCliente(c)}
@@ -1440,6 +1449,58 @@ function formAnotacao(id, processoId, andamentoId) {
       if (!texto) { alert('Escreva a anotação.'); return false; }
       if (n) tocar(Object.assign(n, { texto: texto.slice(0, LIMITE_ANOTACAO), editado_em: agoraISO(), editado_por: usuarioAtual }));
       else db.anotacoes.push(tocar({ id: uid(), processo_id: processoId, andamento_id: andamentoId || '', texto: texto.slice(0, LIMITE_ANOTACAO), por: usuarioAtual, criado_em: agoraISO() }));
+    },
+  });
+}
+
+/* ---------- Linha do tempo do cliente (uso interno; nunca vai para a Área do Cliente) ---------- */
+const TIPOS_ANOT_CLIENTE = ['Ligação', 'WhatsApp', 'E-mail', 'Reunião', 'Atendimento presencial', 'Observação'];
+function secaoLinhaTempo(c) {
+  const procs = processosDe(c.id);
+  const numProc = new Map(procs.map((p) => [p.id, p.numero || 'sem número']));
+  const itens = db.anotacoes.filter((n) => (n.cliente_id === c.id && !n.processo_id) || numProc.has(n.processo_id))
+    .map((n) => ({ n, quando: n.cliente_id && !n.processo_id ? (n.data || (n.criado_em || '').slice(0, 10)) + (n.criado_em || '') : (n.criado_em || '').slice(0, 10) + (n.criado_em || '') }))
+    .sort((a, b) => b.quando.localeCompare(a.quando));
+  const quem = (n) => esc(nomeUsuario(n.por) || '');
+  const li = ({ n }) => {
+    if (n.processo_id) {
+      const p = processo(n.processo_id);
+      const and = n.andamento_id && p && (p.andamentos || []).find((a) => a.id === n.andamento_id);
+      return `<li class="de-processo"><span class="lt-cab">${fmtData((n.criado_em || '').slice(0, 10))} · <a href="#/processos/${esc(n.processo_id)}">Processo ${esc(numProc.get(n.processo_id))}</a>${and ? ` · andamento de ${fmtData(and.data)}` : ''}</span>
+        <p class="texto-longo">${esc(n.texto)}</p>
+        <span class="anot-rodape">${quem(n)}${n.editado_em ? ' · editada' : ''} · <a href="#/processos/${esc(n.processo_id)}">ver no processo</a></span></li>`;
+    }
+    return `<li><span class="lt-cab">${fmtData(n.data || (n.criado_em || '').slice(0, 10))}${n.tipo ? `<span class="lt-tipo">${esc(n.tipo)}</span>` : ''}</span>
+      <p class="texto-longo">${esc(n.texto)}</p>
+      <span class="anot-rodape">${quem(n)}${n.criado_em ? ' · registrada em ' + new Date(n.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}${n.editado_em ? ` · editada${n.editado_por ? ' por ' + esc(nomeUsuario(n.editado_por) || '') : ''} em ${new Date(n.editado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+        · <button type="button" class="btn-link" data-acao="editar-anotacao" data-id="${esc(n.id)}">editar</button>
+        · <button type="button" class="btn-link perigo" data-acao="excluir-anotacao" data-id="${esc(n.id)}">excluir</button></span></li>`;
+  };
+  return `<section class="cartao">
+    <div class="cab-cartao"><h2>Linha do tempo (uso interno)</h2><button type="button" class="btn btn-pq" data-acao="nova-anotacao-cliente" data-cliente="${esc(c.id)}">+ Anotação</button></div>
+    <p class="aviso-interno">🔒 Uso interno do escritório: não é enviado ao cliente.</p>
+    ${itens.length ? `<ul class="linha-tempo">${itens.map(li).join('')}</ul>` : '<p class="vazio">Nenhuma anotação ainda.</p>'}
+  </section>`;
+}
+function formAnotacaoCliente(id, clienteId) {
+  const n = id ? db.anotacoes.find((x) => x.id === id) : null;
+  const c = cliente(n ? n.cliente_id : clienteId);
+  abrirForm({
+    titulo: n ? 'Editar anotação' : 'Nova anotação',
+    valores: n ? { ...n } : { data: hoje(), tipo: 'Observação' },
+    secoes: [{ campos: [
+      { n: 'x', t: 'nota', r: `Cliente ${c ? c.nome : ''} · uso interno, não vai para a Área do Cliente` },
+      { n: 'data', r: 'Data', t: 'date', req: true },
+      { n: 'tipo', r: 'Tipo', t: 'select', op: TIPOS_ANOT_CLIENTE.map((t) => [t, t]) },
+      { n: 'texto', r: 'Anotação', t: 'textarea', req: true, largo: true, rows: 6, max: LIMITE_ANOTACAO },
+    ] }],
+    aoSalvar: (d) => {
+      const texto = (d.texto || '').trim();
+      if (!texto) { alert('Escreva a anotação.'); return false; }
+      if (!d.data) { alert('Informe a data.'); return false; }
+      const campos = { data: d.data, tipo: d.tipo || '', texto: texto.slice(0, LIMITE_ANOTACAO) };
+      if (n) tocar(Object.assign(n, campos, { editado_em: agoraISO(), editado_por: usuarioAtual }));
+      else db.anotacoes.push(tocar({ id: uid(), cliente_id: clienteId, processo_id: '', andamento_id: '', ...campos, por: usuarioAtual, criado_em: agoraISO() }));
     },
   });
 }
@@ -3287,6 +3348,7 @@ document.addEventListener('click', (e) => {
     case 'excluir-lanc': excluirLancamento(id); break;
     case 'escolha': { const o = escolhaAtual[Number(b.dataset.i)]; escolhaAtual = []; fecharModal(); if (o) o.fn(); break; }
     case 'nova-anotacao': formAnotacao(null, b.dataset.processo, b.dataset.andamento || ''); break;
+    case 'nova-anotacao-cliente': formAnotacaoCliente(null, b.dataset.cliente); break;
     case 'editar-andamento': formAndamento(b.dataset.proc, id); break;
     case 'abrir-anexo': abrirAnexo(b.dataset.proc, b.dataset.and, id); break;
     case 'anexo-cliente': {
@@ -3332,7 +3394,7 @@ document.addEventListener('click', (e) => {
     }
     case 'portal-baixar': baixarDocPortal(id, b.dataset.nome); break;
     default: if (typeof acaoDocumentos === 'function' && acaoDocumentos(acao, b, id)) break; if (typeof acaoImportacao === 'function' && acaoImportacao(acao, b, id)) break; if (typeof acaoAgentes === 'function') acaoAgentes(acao, b, id); break;
-    case 'editar-anotacao': formAnotacao(id); break;
+    case 'editar-anotacao': { const n = db.anotacoes.find((x) => x.id === id); if (n && n.cliente_id && !n.processo_id) formAnotacaoCliente(id); else formAnotacao(id); break; }
     case 'excluir-anotacao':
       if (!confirm('Excluir esta anotação?')) break;
       db.anotacoes = db.anotacoes.filter((n) => n.id !== id); anotarExclusao(id); salvar(); render(); toast('Anotação excluída.');
@@ -3386,6 +3448,8 @@ document.addEventListener('click', (e) => {
     case 'excluir-cliente': {
       const c = cliente(id); if (!c) break;
       if (!confirm(`Excluir o cliente “${c.nome}” definitivamente?`)) break;
+      db.anotacoes.filter((n) => n.cliente_id === id && !n.processo_id).forEach((n) => anotarExclusao(n.id));
+      db.anotacoes = db.anotacoes.filter((n) => !(n.cliente_id === id && !n.processo_id));
       db.clientes = db.clientes.filter((x) => x.id !== id); anotarExclusao(id); salvar(); location.hash = '#/clientes'; toast('Cliente excluído.');
       break;
     }
