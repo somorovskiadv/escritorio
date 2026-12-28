@@ -511,6 +511,7 @@ fieldset.imp-proc { border: 1px solid var(--borda, #e6dde2); border-radius: 8px;
 <script src="documentos.js"></script>
 <script src="agentes.js"></script>
 <script src="importacao.js"></script>
+<script src="planilhas.js"></script>
 <script>
 'use strict';
 
@@ -1343,7 +1344,7 @@ function listaClientes() {
 
 function vClientes() {
   return `
-  <div class="cabecalho"><h1>Clientes</h1><div class="acoes">${typeof itensImportacao === 'function' && itensImportacao().length ? `<a class="btn btn-sec" href="#/importar">Importar das pastas${pendentesImportacao().length ? ` (${pendentesImportacao().length})` : ''}</a>` : ''}${portalAtivo() ? '<button type="button" class="btn btn-sec" data-acao="portal-importar">Atualizar da Área do Cliente</button>' : ''}<button type="button" class="btn" data-acao="novo-cliente">+ Novo cliente</button></div></div>
+  <div class="cabecalho"><h1>Clientes</h1><div class="acoes">${typeof itensImportacao === 'function' && itensImportacao().length ? `<a class="btn btn-sec" href="#/importar">Importar das pastas${pendentesImportacao().length ? ` (${pendentesImportacao().length})` : ''}</a>` : ''}${portalAtivo() ? '<button type="button" class="btn btn-sec" data-acao="portal-importar">Atualizar da Área do Cliente</button>' : ''}<button type="button" class="btn btn-sec" data-acao="gerar-planilha">📊 Gerar planilha</button><button type="button" class="btn" data-acao="novo-cliente">+ Novo cliente</button></div></div>
   <div class="busca"><input type="search" data-busca="cliBusca" placeholder="Buscar por nome, CPF/CNPJ ou telefone" value="${esc(filtros.cliBusca)}" aria-label="Buscar clientes"></div>
   <div id="lista">${listaClientes()}</div>`;
 }
@@ -2941,12 +2942,12 @@ function aplicarCondicoes(raiz) {
 }
 
 let aoEnviarModal = null;
-function abrirForm({ titulo, secoes, valores = {}, aoSalvar, excluir }) {
+function abrirForm({ titulo, secoes, valores = {}, aoSalvar, excluir, botao = 'Salvar', semGravar = false }) {
   $('#modal-titulo').textContent = titulo;
   $('#modal-corpo').innerHTML = secoes.map((s) => `<fieldset>${s.legenda ? `<legend>${esc(s.legenda)}</legend>` : ''}<div class="grade">${s.campos.map((c) => campoHTML(c, valores)).join('')}</div></fieldset>`).join('');
   $('#modal-rodape').innerHTML = `${excluir ? '<button type="button" class="btn btn-perigo-sec esq" data-acao="excluir-modal">Excluir</button>' : ''}
-    <button type="button" class="btn btn-sec" data-acao="fechar-modal">Cancelar</button><button type="submit" class="btn">Salvar</button>`;
-  aoEnviarModal = { aoSalvar, excluir };
+    <button type="button" class="btn btn-sec" data-acao="fechar-modal">Cancelar</button><button type="submit" class="btn">${esc(botao)}</button>`;
+  aoEnviarModal = { aoSalvar, excluir, semGravar };
   aplicarCondicoes($('#modal-corpo'));
   const m = $('#modal');
   if (m.showModal) m.showModal(); else m.setAttribute('open', '');
@@ -2962,7 +2963,7 @@ $('#modal-form').addEventListener('submit', (e) => {
   if (!f.checkValidity()) { f.reportValidity(); return; }
   const dados = {};
   new FormData(f).forEach((v, k) => { dados[k] = typeof v === 'string' ? v.trim() : v; });
-  if (aoEnviarModal && aoEnviarModal.aoSalvar(dados) !== false) { salvar(); fecharModal(); render(); toast('Salvo.'); }
+  if (aoEnviarModal && aoEnviarModal.aoSalvar(dados) !== false) { if (aoEnviarModal.semGravar) { fecharModal(); return; } salvar(); fecharModal(); render(); toast('Salvo.'); }
 });
 
 const camposCliente = () => [
@@ -3526,6 +3527,7 @@ document.addEventListener('click', (e) => {
     }
     case 'portal-baixar': baixarDocPortal(id, b.dataset.nome); break;
     case 'portal-solicitar': formSolicitarDoc(id); break;
+    case 'gerar-planilha': formPlanilha(); break;
     case 'pedido-avisado': marcarPedidoAvisado(id); break;
     case 'portal-cancelar-pend': cancelarSolicitacao(id, b.dataset.pend, b.dataset.titulo); break;
     default: if (typeof acaoDocumentos === 'function' && acaoDocumentos(acao, b, id)) break; if (typeof acaoImportacao === 'function' && acaoImportacao(acao, b, id)) break; if (typeof acaoAgentes === 'function') acaoAgentes(acao, b, id); break;
